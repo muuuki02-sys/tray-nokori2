@@ -7,12 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="トレイ残り">
-<meta name="description" content="茶・緑・赤・シルバーのトレイの総数から、園ごとに配達した数を引いて、残りのケース数と個数を計算します。">
+<meta name="apple-mobile-web-app-title" content="トレイ残り2">
+<meta name="description" content="茶・緑・赤・シルバーのトレイの総数から、園ごとに配達した数を引いて、残りのケース数と個数を計算します。配達の順番は自由。音声入力にも対応。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>給食トレイ残り計算</title>
+<title>給食トレイ残り計算2</title>
 <style>
   :root {
     --bg: #f3f0e8; --surface: #ffffff; --surface-2: #ebe6da; --ink: #16191d; --muted: #5d6570; --line: #d9d2c3;
@@ -27,6 +27,7 @@
     --silver: #59626f; --silver-soft: #eceff3; --silver-line: #c5cbd4;
     --silver-bar: linear-gradient(180deg, #eef0f3 0%, #a3abb6 45%, #d5dae0 70%, #8d96a2 100%);
     --rice: #1d4ed8; --rice-soft: #ebf1ff; --rice-line: #b9cbf3;
+    --mic: #1d4ed8; --mic-shadow: #13308a;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
@@ -40,6 +41,7 @@
       --red: #ff8080; --red-soft: #2c1414; --red-line: #6a2b2b;
       --silver: #c5ccd5; --silver-soft: #1e232a; --silver-line: #424a56;
       --rice: #82b2ff; --rice-soft: #142139; --rice-line: #2d4a7c;
+      --mic: #2f5fe0; --mic-shadow: #0d1f57;
     }
   }
   .c-brown  { --c: var(--brown);  --c-soft: var(--brown-soft);  --c-line: var(--brown-line);  --c-bar: var(--brown); }
@@ -68,11 +70,13 @@
   /* 色の小さい見本 */
   .sw { display: inline-block; flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; background: var(--c-bar); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); vertical-align: -2px; }
 
-  /* ---------- 入力画面（配達・はじめの数） ---------- */
+  /* ---------- 入力画面（園の数・はじめの数） ---------- */
   .input { display: flex; flex-direction: column; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
   .head { display: flex; flex-direction: column; gap: 6px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
   .top h1 { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+  .top h1 > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .back { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 8px; font-size: 14px; font-weight: 800; }
   .pill { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--bar); color: var(--bar-ink); flex: 0 0 auto; }
   .is-start .pill { background: var(--amber); color: #1b1208; }
   .top .sub { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
@@ -89,6 +93,8 @@
   }
   .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--c-bar); }
   .card.active { border-color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
+  .card.heard { animation: heard 1.2s ease-out; }
+  @keyframes heard { 0% { background: var(--c-line); } 100% { background: var(--c-soft); } }
   .card-head { display: flex; align-items: baseline; gap: 6px; font-size: 16px; font-weight: 800; color: var(--c); white-space: nowrap; overflow: hidden; }
   .card-head small { font-size: 12px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .card-num { font-size: clamp(26px, 5.2vh, 40px); font-weight: 800; line-height: 1.08; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -123,12 +129,14 @@
     min-height: 0; padding: 0; transition: transform .05s, box-shadow .05s;
   }
   .key:active, .key.flash { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-shadow); filter: brightness(.9); }
-  .key.zero { grid-column: span 3; }
+  .key.zero { grid-column: span 2; }
   .key.fn { background: var(--surface-2); font-size: clamp(14px, 2.2vh, 17px); }
   .key.fn svg { width: clamp(24px, 4vh, 32px); height: clamp(24px, 4vh, 32px); }
   .key.clear { color: var(--danger); font-size: clamp(22px, 4.2vh, 34px); }
   .key.next { line-height: 1.1; }
   .key.next small { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 4px; }
+  .key.mic { background: var(--mic); color: #fff; box-shadow: 0 3px 0 var(--mic-shadow); flex-direction: row; gap: 3px; font-size: clamp(16px, 2.6vh, 19px); }
+  .key.mic svg { width: clamp(22px, 3.4vh, 28px); height: clamp(22px, 3.4vh, 28px); flex: 0 0 auto; }
   .key.act { background: var(--go); color: #fff; box-shadow: 0 3px 0 #0c4d26; flex-direction: row; gap: 3px; font-size: clamp(16px, 2.6vh, 19px); }
   .key.act svg { width: clamp(20px, 3.2vh, 26px); height: clamp(20px, 3.2vh, 26px); flex: 0 0 auto; }
   .key.act.done { background: var(--bar); box-shadow: 0 3px 0 #05080c; }
@@ -148,7 +156,7 @@
     .keypad { grid-area: 1 / 2 / 3 / 3; }
   }
 
-  /* ---------- 残り画面 ---------- */
+  /* ---------- 一覧・残り画面（スクロール） ---------- */
   .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .scroll-inner { padding: 12px max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; }
   .head-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -156,6 +164,30 @@
   .head-row h2 small { font-size: 13px; color: var(--muted); margin-left: 6px; }
   .head-row .count { font-size: 14px; font-weight: 700; color: var(--muted); }
   .head-row .count b { color: var(--ink); font-size: 18px; }
+  .sec { margin: 8px 0 0; font-size: 17px; }
+  .sec small { font-size: 13px; color: var(--muted); margin-left: 6px; font-weight: 700; }
+  .empty-list { list-style: none; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.7; padding: 24px 12px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+  /* 配達する園の一覧 */
+  .big-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 66px; border: none; border-radius: 16px; background: var(--bar); color: var(--bar-ink); font-size: 19px; font-weight: 800; box-shadow: 0 3px 0 #05080c; }
+  .big-add svg { width: 26px; height: 26px; }
+  .big-add small { font-size: 13px; font-weight: 700; opacity: .8; }
+  .plans, .dones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .plan { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .plan-name { font-size: 19px; font-weight: 800; overflow-wrap: anywhere; }
+  .plan-row { display: flex; gap: 8px; align-items: stretch; }
+  .plan-row .btn { min-height: 54px; }
+  .plan-row .btn.done-btn { flex: 1; background: var(--go); border-color: var(--go); color: #fff; font-size: 19px; font-weight: 800; }
+  .plan-row .btn.side { padding: 0 14px; }
+  .dones li { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 8px 8px 8px 12px; }
+  .dones .dn-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+  .dones .dn-name small { display: block; font-size: 13px; color: var(--ok); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--c-soft); border: 1px solid var(--c-line); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tag .sw { align-self: center; }
+  .tag small { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+  /* 残り */
   .lcards { display: flex; flex-direction: column; gap: 10px; }
   @media (min-width: 700px) { .lcards { display: grid; grid-template-columns: 1fr 1fr; } }
   .lcard { position: relative; overflow: hidden; background: var(--c-soft); border: 1px solid var(--c-line); border-radius: var(--radius); padding: 10px 12px 10px 21px; display: flex; flex-direction: column; gap: 4px; }
@@ -167,7 +199,7 @@
   .blk-name { font-size: 14px; font-weight: 800; color: var(--c); }
   .blk-name.is-rice { color: var(--rice); }
   .blk-name small { font-size: 12px; color: var(--muted); margin-left: 6px; }
-  .lmain { display: flex; align-items: baseline; flex-wrap: wrap; font-weight: 800; line-height: 1.1; column-gap: 0; row-gap: 4px; }
+  .lmain { display: flex; align-items: baseline; flex-wrap: wrap; font-weight: 800; line-height: 1.1; row-gap: 4px; }
   .lmain .lab { font-size: 14px; color: var(--muted); margin-right: 8px; }
   .lmain .num { font-size: clamp(30px, 9vw, 40px); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
   .lmain .num.zero { opacity: .45; }
@@ -180,17 +212,25 @@
   .lmain .total.bad b { color: var(--danger); }
   .lsub { font-size: 14px; font-weight: 700; color: var(--muted); }
   .lsub b { color: var(--ink); font-size: 16px; }
+  .lsub.later { color: var(--rice); }
+  .lsub.later b { color: var(--rice); }
 
-  .sec { margin: 8px 0 0; font-size: 17px; }
-  .entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .entry { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 10px 10px 14px; }
-  .entry-name { font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
-  .entry-name small { font-size: 13px; color: var(--muted); font-weight: 700; margin-left: 8px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--c-soft); border: 1px solid var(--c-line); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .tag small { font-size: 12px; color: var(--muted); font-weight: 700; }
-  .del { width: 44px; height: 44px; border-radius: 10px; border: none; background: var(--surface-2); color: var(--muted); font-size: 22px; padding: 0; }
-  .empty-list { text-align: center; color: var(--muted); font-size: 15px; line-height: 1.7; padding: 28px 12px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
+  /* 配達の記録（園ごとの結果） */
+  .records { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .rec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 6px; }
+  .rec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .rec-head .no { flex: 0 0 auto; min-width: 26px; height: 26px; border-radius: 13px; padding: 0 6px; background: var(--bar); color: var(--bar-ink); font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+  .rec-head b { font-size: 17px; overflow-wrap: anywhere; min-width: 0; }
+  .rec-head small { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .rtable { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, .85fr) minmax(0, 1.05fr); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rtable > span { padding: 6px 3px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; overflow: hidden; }
+  .rtable > .th { border-top: none; font-size: 11px; color: var(--muted); padding: 2px 3px 4px; }
+  .rtable > .tn { text-align: left; display: flex; align-items: center; gap: 5px; color: var(--c); font-weight: 800; font-size: 14px; }
+  .rtable b { font-size: 17px; color: var(--ink); }
+  .rtable .given b { color: var(--c); }
+  .rtable .mut { color: var(--muted); opacity: .55; }
+  .rtable .bad, .rtable .bad b { color: var(--danger); }
+  .rtable .span2 { grid-column: span 2; text-align: center; }
   .list-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 
   /* ---------- 共通部品 ---------- */
@@ -201,14 +241,15 @@
   .btn.wide { width: 100%; }
 
   .tabs { display: flex; background: var(--bar); color: var(--bar-ink); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  .tab { flex: 1; min-width: 0; background: none; border: none; padding: 8px 2px 7px; font-size: 13px; font-weight: 700; opacity: .6; display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; }
+  .tab { position: relative; flex: 1; min-width: 0; background: none; border: none; padding: 8px 2px 7px; font-size: 13px; font-weight: 700; opacity: .6; display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; }
   .tab svg { width: 24px; height: 24px; }
   .tab.active { opacity: 1; box-shadow: inset 0 3px 0 var(--accent); }
+  .badge { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 20px; height: 20px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; font-style: normal; line-height: 20px; padding: 0 6px; }
 
   dialog { border: none; border-radius: 18px; padding: 0; width: min(92vw, 460px); max-height: 88vh; background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   dialog::backdrop { background: rgba(10, 12, 16, .5); }
   .dlg { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 14px; }
-  .dlg h2 { margin: 0; font-size: 19px; }
+  .dlg h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
   .rec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .rec-list li { display: flex; align-items: center; gap: 8px; background: var(--c-soft); border: 1px solid var(--c-line); border-radius: 10px; padding: 7px 10px; font-size: 15px; font-weight: 700; }
   .rec-list li b { color: var(--c); min-width: 4.2em; }
@@ -218,12 +259,26 @@
   @media (prefers-color-scheme: dark) { .warn { background: #2e1513; color: #ffb4ab; border-color: #6a2a24; } }
   .text-input { width: 100%; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); }
   .text-input:focus { outline: none; border-color: var(--go); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 30vh; overflow-y: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 26vh; overflow-y: auto; }
   .chip { padding: 11px 15px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: 16px; font-weight: 700; }
+  .chip.on { background: var(--go); border-color: var(--go); color: #fff; }
   .note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .dlg-actions { display: flex; gap: 8px; }
   .dlg-actions .btn { flex: 1; }
   .label-sm { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 -6px; }
+
+  /* 音声入力 */
+  .voice { align-items: stretch; text-align: center; }
+  .mic-ring { position: relative; width: 112px; height: 112px; margin: 6px auto 0; border-radius: 50%; background: var(--mic); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .mic-ring svg { width: 54px; height: 54px; }
+  .mic-ring.on::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 4px solid var(--mic); animation: pulse 1.2s ease-out infinite; }
+  .mic-ring.off { background: var(--surface-2); color: var(--muted); }
+  @keyframes pulse { from { transform: scale(.92); opacity: .8; } to { transform: scale(1.28); opacity: 0; } }
+  .v-status { margin: 0; font-size: 18px; font-weight: 800; }
+  .v-text { margin: 0; min-height: 2.6em; font-size: 20px; font-weight: 800; background: var(--bg); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere; }
+  .v-text:empty::before { content: "…"; color: var(--muted); }
+  .v-hint { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; text-align: left; }
+  .v-hint b { color: var(--ink); word-break: keep-all; }
 
   .set-group { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 15px; font-weight: 700; }
@@ -248,11 +303,11 @@
 <body>
 <div class="app">
 
-  <!-- 入力画面（「配達」と「はじめの数」で共通） -->
-  <main class="view input" id="viewInput">
+  <!-- 入力画面（「園の数を入れる」と「はじめの数」で共通） -->
+  <main class="view input" id="viewInput" hidden>
     <div class="head">
       <div class="top">
-        <h1><span class="pill" id="inPill">配達</span><span id="inTitle">この園に配達する数</span></h1>
+        <h1><button type="button" class="back" id="btnBack" aria-label="配達する園の一覧にもどる">‹ 一覧</button><span class="pill" id="inPill">配達</span><span id="inTitle">園の数を入れる</span></h1>
         <span class="sub" id="inSub"></span>
       </div>
       <div class="notice" id="inNotice" hidden></div>
@@ -310,12 +365,35 @@
         <span>次へ ▶</span><small id="nextName"></small>
       </button>
       <button type="button" class="key zero" data-key="0">0</button>
+      <button type="button" class="key fn mic" data-key="mic" id="keyMic" aria-label="声で入れる">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg>
+        <span>声</span>
+      </button>
       <button type="button" class="key fn act" data-key="act" id="keyAct">
         <svg id="icoRec" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         <svg id="icoDone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" hidden><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-        <span id="actLabel">記録</span>
+        <span id="actLabel">登録</span>
       </button>
     </section>
+  </main>
+
+  <!-- 配達する園の一覧（順番は自由） -->
+  <main class="view scroll" id="viewList" hidden>
+    <div class="scroll-inner">
+      <div class="notice" id="listNotice" hidden></div>
+      <div class="head-row">
+        <h2>配達する園<small id="listDate"></small></h2>
+        <span class="count">まだ <b id="listLeft">0</b> 園</span>
+      </div>
+      <button type="button" class="big-add" id="btnAdd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>園の数を入れる<br><small>テンキーでも、声でも</small></span>
+      </button>
+      <p class="note">配達した園から「✓ 配達した」を押してください。<b>順番はいつでも自由</b>です。</p>
+      <ul class="plans" id="plans"></ul>
+      <h3 class="sec" id="doneHead">配達ずみ<small id="doneCount"></small></h3>
+      <ul class="dones" id="dones"></ul>
+    </div>
   </main>
 
   <!-- 残り画面 -->
@@ -324,11 +402,11 @@
       <div class="notice" id="leftNotice" hidden></div>
       <div class="head-row">
         <h2>いまの残り<small id="leftDate"></small></h2>
-        <span class="count">配達 <b id="leftCount">0</b> 件</span>
+        <span class="count">配達ずみ <b id="leftCount">0</b> 園</span>
       </div>
       <div class="lcards" id="leftCards"></div>
-      <h3 class="sec">配達の記録</h3>
-      <ul class="entries" id="entries"></ul>
+      <h3 class="sec">配達の記録<small>配達した順・その時点の残り</small></h3>
+      <ol class="records" id="records"></ol>
       <div class="list-actions">
         <button type="button" class="btn" id="btnShare">残りを文字で共有・コピー</button>
         <button type="button" class="btn danger" id="btnNewDay">記録を消して、新しい日をはじめる</button>
@@ -337,9 +415,10 @@
   </main>
 
   <nav class="tabs" aria-label="画面切り替え">
-    <button type="button" class="tab active" data-view="deliver">
+    <button type="button" class="tab active" data-view="list">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v10h-11z"/><path d="M13.5 9.5h4.2l3 3.4v3.6h-7.2"/><circle cx="6.5" cy="17.5" r="1.9" fill="currentColor"/><circle cx="17" cy="17.5" r="1.9" fill="currentColor"/></svg>
       <span>配達</span>
+      <i class="badge" id="badge" hidden>0</i>
     </button>
     <button type="button" class="tab" data-view="left">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="4.5" rx="1.5"/><rect x="3.5" y="10" width="17" height="4.5" rx="1.5"/><rect x="3.5" y="16" width="17" height="4.5" rx="1.5"/></svg>
@@ -356,20 +435,38 @@
   </nav>
 </div>
 
-<!-- 記録ダイアログ -->
+<!-- 園の登録ダイアログ -->
 <dialog id="dlgRec" aria-labelledby="dlgRecTitle">
   <form class="dlg" id="recForm">
-    <h2 id="dlgRecTitle">どこの園に配達しましたか？</h2>
+    <h2 id="dlgRecTitle">どこの園の分ですか？</h2>
     <ul class="rec-list" id="recSum"></ul>
     <p class="warn" id="recWarn" hidden></p>
-    <p class="label-sm">前に入れた名前（タップですぐ記録）</p>
+    <p class="label-sm">前に入れた名前（タップでえらぶ）</p>
     <div class="chips" id="nameChips"></div>
-    <input class="text-input" id="nameInput" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="新しい園の名前（空でもOK）">
+    <input class="text-input" id="nameInput" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="園の名前（空でもOK）">
     <div class="dlg-actions">
       <button type="button" class="btn" id="recCancel">やめる</button>
-      <button type="submit" class="btn primary">記録する</button>
+      <button type="submit" class="btn primary" id="recSubmit">登録する</button>
     </div>
+    <button type="button" class="btn wide" id="recNow">✓ 登録して、もう配達したことにする</button>
   </form>
+</dialog>
+
+<!-- 音声入力ダイアログ -->
+<dialog id="dlgVoice" aria-labelledby="vStatus">
+  <div class="dlg voice">
+    <div class="mic-ring on" id="vRing" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg>
+    </div>
+    <p class="v-status" id="vStatus">聞いています…</p>
+    <p class="v-text" id="vText" aria-live="polite"></p>
+    <p class="v-hint" id="vHint"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="vCancel">やめる</button>
+      <button type="button" class="btn primary" id="vRetry" hidden>もう一度</button>
+    </div>
+    <p class="note">声は文字にするため、スマホの音声認識（Google・Apple など）に送られます。</p>
+  </div>
 </dialog>
 
 <!-- 設定ダイアログ -->
@@ -401,7 +498,7 @@
     </div>
     <div class="install" id="installBox"></div>
     <button type="button" class="btn" id="btnForget">覚えた園の名前を消す</button>
-    <p class="ver">給食トレイ残り計算 v<span id="ver"></span><br>データはこの端末の中だけに保存されます</p>
+    <p class="ver">給食トレイ残り計算2 v<span id="ver"></span><br>データはこの端末の中だけに保存されます</p>
     <button type="submit" class="btn primary">閉じる</button>
   </form>
 </dialog>
@@ -412,10 +509,12 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.0.0';
-  const KEY_SETTINGS = 'trayNokori.settings.v1';
-  const KEY_DAY = 'trayNokori.day.v1';
-  const KEY_NAMES = 'trayNokori.names.v1';
+  const VERSION = '2.0.0';
+  // 1つ前のアプリ（給食トレイ残り計算）とは別の名前で保存する（同じアドレスでも混ざらない）
+  const KEY_SETTINGS = 'trayNokori2.settings.v1';
+  const KEY_DAY = 'trayNokori2.day.v1';
+  const KEY_NAMES = 'trayNokori2.names.v1';
+  const OLD_KEY_NAMES = 'trayNokori.names.v1'; // 前のアプリで覚えた園の名前だけ引き継ぐ
   const MAX_DIGITS = 4;
   const DEFAULTS = { cap: 24, capRice: 20, riceSeparate: false, keepAwake: true, vibrate: true };
 
@@ -438,18 +537,24 @@
 
   const num = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
   const blank = () => ({ brown: 0, green: 0, red: 0, silver: 0, rice: 0 });
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const settings = Object.assign({}, DEFAULTS, load(KEY_SETTINGS, {}));
+  // day.items：登録した園。done が 0 ならまだ配達していない、数字なら配達した時刻
   let day = load(KEY_DAY, null);
   if (!day || typeof day !== 'object' || !Array.isArray(day.items)) day = { date: null, start: blank(), items: [] };
   day.start = Object.assign(blank(), day.start || {});
   ALL.forEach(k => { day.start[k] = num(day.start[k]); });
   day.items = day.items.filter(it => it && typeof it === 'object').map(it => {
-    const x = { id: String(it.id || Math.random()), t: Number(it.t) || Date.now(), name: String(it.name || '') };
+    const x = { id: String(it.id || uid()), t: Number(it.t) || Date.now(), name: String(it.name || ''), done: Number(it.done) || 0 };
     ALL.forEach(k => { x[k] = num(it[k]); });
     return x;
   });
-  let names = load(KEY_NAMES, []);
-  if (!Array.isArray(names)) names = [];
+  let names = load(KEY_NAMES, null);
+  if (!Array.isArray(names)) {
+    const old = load(OLD_KEY_NAMES, []);
+    names = Array.isArray(old) ? old.filter(n => typeof n === 'string' && n).slice(0, 40) : [];
+    store(KEY_NAMES, names);
+  }
   const saveSettings = () => store(KEY_SETTINGS, settings);
   const saveDay = () => store(KEY_DAY, day);
 
@@ -458,10 +563,15 @@
   // ご飯は「別に入れる」設定でなければ、シルバー（先生のお弁当）と同じ数
   const pick = (obj, k) => (k === 'rice' && !settings.riceSeparate ? num(obj.silver) : num(obj[k]));
   const startOf = k => pick(day.start, k);
-  const usedOf = k => day.items.reduce((sum, it) => sum + pick(it, k), 0);
+  const planItems = () => day.items.filter(it => !it.done);
+  const doneItems = () => day.items.filter(it => it.done).sort((a, b) => a.done - b.done);
+  // 残りから引くのは「配達した」園だけ（登録しただけの園は引かない）
+  const usedOf = k => day.items.reduce((sum, it) => sum + (it.done ? pick(it, k) : 0), 0);
+  const planOf = k => day.items.reduce((sum, it) => sum + (it.done ? 0 : pick(it, k)), 0);
   const leftOf = k => startOf(k) - usedOf(k);
   const split = (n, cap) => ({ trays: Math.floor(n / cap), rest: n % cap });
   const hasStart = () => TRAYS.some(t => day.start[t.k] > 0);
+  const rowKeys = () => TRAYS.map(t => t.k).concat(settings.riceSeparate ? ['rice'] : []);
 
   // 「7ケース＋2個」のような文字
   function caseText(n, k) {
@@ -484,11 +594,13 @@
 
   // ---------- 入力中の数 ----------
   const blankDraft = () => ({ brown: '', green: '', red: '', silver: '', rice: '' });
-  let draft = blankDraft();       // 配達する数（「記録」を押すまで残りは変わらない）
+  let draft = blankDraft();        // 園の数（「登録」を押すまで保存しない）
   const startDraft = blankDraft(); // はじめの数（入れるとすぐ保存）
-  const active = { deliver: 'brown', start: 'brown' };
-  let view = null;                // 'deliver' | 'start' | 'left'
-  const isInput = () => view === 'deliver' || view === 'start';
+  const active = { input: 'brown', start: 'brown' };
+  let view = null;                 // 'list' | 'input' | 'left' | 'start'
+  let editId = null;               // 直している園
+  let pendingName = '';            // 声で聞き取った園の名前など
+  const isInput = () => view === 'input' || view === 'start';
   const toInt = s => (s ? parseInt(s, 10) : 0);
   const order = () => (settings.riceSeparate ? ALL : ALL.slice(0, 4));
   const src = () => (view === 'start' ? startDraft : draft);
@@ -496,16 +608,18 @@
   const draftAny = () => order().some(k => toInt(draft[k]) > 0);
   const fillStartDraft = () => { ALL.forEach(k => { startDraft[k] = day.start[k] ? String(day.start[k]) : ''; }); };
   const stepKey = (k, d) => { const o = order(); const i = o.indexOf(k); return o[((i < 0 ? 0 : i + d) + o.length) % o.length]; };
+  const editing = () => (editId ? day.items.find(it => it.id === editId) || null : null);
 
   // ---------- 画面部品 ----------
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const el = {
-    viewInput: $('#viewInput'), viewLeft: $('#viewLeft'), inPill: $('#inPill'), inTitle: $('#inTitle'), inSub: $('#inSub'), inNotice: $('#inNotice'),
+    viewInput: $('#viewInput'), viewList: $('#viewList'), viewLeft: $('#viewLeft'),
+    inPill: $('#inPill'), inTitle: $('#inTitle'), inSub: $('#inSub'), inNotice: $('#inNotice'), btnBack: $('#btnBack'),
     cards: $$('.card'), riceCard: $('#riceCard'), riceLine: $('#riceLine'),
     keyAct: $('#keyAct'), actLabel: $('#actLabel'), icoRec: $('#icoRec'), icoDone: $('#icoDone'), nextName: $('#nextName'),
-    dlgRec: $('#dlgRec'), dlgSettings: $('#dlgSettings')
+    badge: $('#badge'), dlgRec: $('#dlgRec'), dlgVoice: $('#dlgVoice'), dlgSettings: $('#dlgSettings')
   };
 
   // ---------- 日付 ----------
@@ -519,22 +633,22 @@
   const fmtTime = t => { const d = new Date(t); return `${d.getHours()}:${pad(d.getMinutes())}`; };
   const stale = () => day.items.length > 0 && !!day.date && day.date !== todayKey();
   const staleHTML = () => `<span>${fmtDate(day.date)}の配達記録が残っています</span><button type="button" class="btn small" data-act="newday">新しい日へ</button>`;
+  const noStartHTML = () => '<span>まず「はじめの数」を入れてください</span><button type="button" class="btn small" data-go="start">はじめの数へ</button>';
+  function setNotice(box, html) { box.innerHTML = html; box.hidden = !html; }
 
   // ---------- 入力画面 ----------
   function renderInput() {
     const st = view === 'start';
     const d = src();
     const act = active[view];
+    const ed = editing();
     el.viewInput.classList.toggle('is-start', st);
+    el.btnBack.hidden = st;
+    el.inPill.hidden = !st && !!ed;
     el.inPill.textContent = st ? 'はじめ' : '配達';
-    el.inTitle.textContent = st ? '今日の総数を入れる' : 'この園に配達する数';
-    el.inSub.textContent = st ? '入れるとすぐ保存' : fmtDate(todayKey());
-
-    let note = '';
-    if (stale()) note = staleHTML();
-    else if (!st && !hasStart()) note = '<span>まず「はじめの数」を入れてください</span><button type="button" class="btn small" data-go="start">はじめの数へ</button>';
-    el.inNotice.innerHTML = note;
-    el.inNotice.hidden = !note;
+    el.inTitle.textContent = st ? '今日の総数を入れる' : ed ? `「${ed.name}」を直す` : '園の数を入れる';
+    el.inSub.textContent = st ? '入れるとすぐ保存' : ed ? '' : `登録 ${planItems().length}園`;
+    setNotice(el.inNotice, stale() ? staleHTML() : (!st && !hasStart() ? noStartHTML() : ''));
 
     el.riceCard.hidden = !settings.riceSeparate;
     el.cards.forEach(card => {
@@ -554,7 +668,8 @@
         bad = used > 0 && v - used < 0;
       } else {
         const left = leftOf(k);
-        if (v && v > left) { foot = `<b>不足！</b>残り ${left}個`; bad = true; }
+        if (left < 0) { foot = `<b>不足</b> ${-left}個`; bad = true; }
+        else if (v && v > left) { foot = `<b>不足！</b>残り ${left}個`; bad = true; }
         else if (v) foot = `残り ${left} → <b>${left - v}</b>個`;
         else foot = `残り <b>${left}</b>個`;
       }
@@ -569,8 +684,8 @@
     }
 
     el.nextName.innerHTML = `<span class="sw c-${stepKey(act, 1)}"></span>${info(stepKey(act, 1)).short}`;
-    el.actLabel.textContent = st ? '完了' : '記録';
-    el.keyAct.setAttribute('aria-label', st ? 'はじめの数を入れ終わった' : 'この園の配達を記録する');
+    el.actLabel.textContent = st ? '完了' : ed ? '直す' : '登録';
+    el.keyAct.setAttribute('aria-label', st ? 'はじめの数を入れ終わった' : ed ? 'この数に直す' : 'この園の数を登録する');
     el.icoRec.toggleAttribute('hidden', st); // svg は .hidden が効かないので属性で切り替える
     el.icoDone.toggleAttribute('hidden', !st);
     el.keyAct.classList.toggle('done', st);
@@ -595,12 +710,17 @@
   document.addEventListener('touchstart', () => {}, { passive: true }); // iOS で押した感じ(:active)を出す
 
   // ---------- テンキー ----------
+  function commitStart(k) {
+    day.start[k] = toInt(startDraft[k]);
+    if (!day.items.length) day.date = todayKey();
+  }
   function press(key) {
     if (!isInput()) return;
     const d = src();
     const f = active[view];
+    if (key === 'mic') { buzz(12); openVoice(); return; }
     if (key === 'act') {
-      if (view === 'start') { buzz(12); showView('deliver'); } else openRecord();
+      if (view === 'start') { buzz(12); showView('list'); } else openRecord();
       return;
     }
     if (key === 'next' || key === 'prev') {
@@ -614,11 +734,7 @@
       if (d[f].length >= MAX_DIGITS) { buzz([30, 40, 30]); return; }
       if (!(d[f] === '' && key === '0')) d[f] += key; // 先頭の0は入れない
     } else return;
-    if (view === 'start') {
-      day.start[f] = toInt(startDraft[f]);
-      if (!day.items.length) day.date = todayKey();
-      saveDay();
-    }
+    if (view === 'start') { commitStart(f); saveDay(); }
     buzz(12);
     renderInput();
   }
@@ -628,6 +744,11 @@
     active[view] = card.dataset.f;
     buzz(8); renderInput();
   }));
+  el.btnBack.addEventListener('click', () => {
+    buzz(8);
+    if (editId) { editId = null; draft = blankDraft(); pendingName = ''; } // 直すのをやめる
+    showView('list');
+  });
 
   // PC のキーボードでも入力できる
   function flashKey(key) {
@@ -652,11 +773,13 @@
     press(key);
   });
 
-  // ---------- 配達を記録 ----------
+  // ---------- 園を登録（まだ配達はしていない） ----------
   function openRecord() {
     if (!draftAny()) { buzz([30, 40, 30]); return; }
     buzz(12);
+    const ed = editing();
     const rows = ALL.map(k => ({ k, v: val(draft, k), left: leftOf(k) })).filter(r => r.v > 0);
+    $('#dlgRecTitle').textContent = ed ? `「${ed.name}」の数を直します` : 'どこの園の分ですか？';
     $('#recSum').innerHTML = rows.map(r =>
       `<li class="c-${r.k}"><span class="sw"></span><b>${info(r.k).name}</b><span class="rec-n">${r.v}個</span><span class="rec-c">${caseText(r.v, r.k)}</span></li>`
     ).join('');
@@ -664,110 +787,224 @@
     const warn = $('#recWarn');
     warn.hidden = !short.length;
     warn.textContent = short.length
-      ? `残りより多い色があります：${short.map(r => `${info(r.k).name}（残り${r.left}個）`).join('、')}。このまま記録もできます。`
+      ? `いまの残りより多い色があります：${short.map(r => `${info(r.k).name}（残り${r.left}個）`).join('、')}。このまま登録もできます。`
       : '';
-    $('#nameInput').value = '';
-    $('#nameChips').innerHTML = names.length
-      ? names.map(n => `<button type="button" class="chip" data-name="${esc(n)}">${esc(n)}</button>`).join('')
-      : '<p class="note">一度入れた園の名前は、次からここに出て1タップで選べます。</p>';
+    $('#nameInput').value = pendingName || (ed ? ed.name : '');
+    renderChips();
+    $('#recSubmit').textContent = ed ? '直す' : '登録する';
+    $('#recNow').textContent = ed ? '✓ 直して、もう配達したことにする' : '✓ 登録して、もう配達したことにする';
     el.dlgRec.showModal();
     $('#recForm').scrollTop = 0;
   }
-  function addItem(name) {
-    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t: Date.now(), name: name || `${day.items.length + 1}件目` };
-    ALL.forEach(k => { it[k] = val(draft, k); });
-    if (!day.items.length) day.date = todayKey();
-    day.items.push(it);
-    saveDay();
-    if (name) { names = [name, ...names.filter(x => x !== name)].slice(0, 40); store(KEY_NAMES, names); }
-    const backup = Object.assign({}, draft);
-    draft = blankDraft();
-    active.deliver = 'brown';
-    buzz([20, 40, 20]);
-    render();
-    toast(`「${it.name}」の配達を記録しました`, '元に戻す', () => {
-      const i = day.items.findIndex(x => x.id === it.id);
-      if (i >= 0) { day.items.splice(i, 1); saveDay(); }
-      draft = backup;
-      render();
-    });
+  function renderChips() {
+    const cur = $('#nameInput').value.trim();
+    $('#nameChips').innerHTML = names.length
+      ? names.map(n => `<button type="button" class="chip${n === cur ? ' on' : ''}" data-name="${esc(n)}">${esc(n)}</button>`).join('')
+      : '<p class="note">一度入れた園の名前は、次からここに出てタップでえらべます。</p>';
   }
   $('#nameChips').addEventListener('click', e => {
     const chip = e.target.closest('[data-name]');
     if (!chip) return;
-    el.dlgRec.close();
-    addItem(chip.dataset.name);
+    buzz(8);
+    $('#nameInput').value = chip.dataset.name;
+    renderChips();
   });
+  $('#nameInput').addEventListener('input', renderChips);
+
+  function shortageText() {
+    const short = ALL.filter(k => (k !== 'rice' || settings.riceSeparate) && leftOf(k) < 0);
+    return short.length ? `（${short.map(k => info(k).name).join('・')}が足りません）` : '';
+  }
+  function saveItem(name, deliverNow) {
+    const ed = editing();
+    const vals = {};
+    ALL.forEach(k => { vals[k] = val(draft, k); });
+    if (!day.items.length) day.date = todayKey();
+    let it = ed;
+    if (it) {
+      Object.assign(it, vals);
+      if (name) it.name = name;
+    } else {
+      it = Object.assign({ id: uid(), t: Date.now(), name: name || `${day.items.length + 1}件目`, done: 0 }, vals);
+      day.items.push(it);
+    }
+    if (deliverNow && !it.done) it.done = Date.now();
+    saveDay();
+    if (name) { names = [name, ...names.filter(x => x !== name)].slice(0, 40); store(KEY_NAMES, names); }
+    draft = blankDraft();
+    pendingName = '';
+    active.input = 'brown';
+    editId = null;
+    buzz([20, 40, 20]);
+    if (ed || deliverNow) {
+      showView('list');
+      toast(deliverNow ? `「${it.name}」を配達ずみにしました${shortageText()}` : `「${it.name}」を直しました`,
+        deliverNow ? '元に戻す' : '', deliverNow ? () => { it.done = 0; saveDay(); render(); } : null);
+    } else {
+      render();
+      toast(`「${it.name}」を登録しました`, '一覧を見る', () => showView('list'));
+    }
+  }
   $('#recForm').addEventListener('submit', e => {
     e.preventDefault();
     const name = $('#nameInput').value.trim();
     el.dlgRec.close();
-    addItem(name);
+    saveItem(name, false);
+  });
+  $('#recNow').addEventListener('click', () => {
+    const name = $('#nameInput').value.trim();
+    el.dlgRec.close();
+    saveItem(name, true);
   });
   $('#recCancel').addEventListener('click', () => el.dlgRec.close());
 
+  // ---------- 配達する園の一覧 ----------
+  function tagsHTML(it, withCases) {
+    const tags = rowKeys().filter(k => pick(it, k) > 0).map(k => {
+      const v = pick(it, k);
+      const cs = withCases && v >= capOf(k) ? `<small>${caseText(v, k)}</small>` : '';
+      return `<span class="tag c-${k}"><span class="sw"></span>${info(k).short} ${v}<small>個</small>${cs}</span>`;
+    });
+    return tags.length ? tags.join('') : '<span class="note">（0個）</span>';
+  }
+  function renderList() {
+    setNotice($('#listNotice'), stale() ? staleHTML() : (!hasStart() ? noStartHTML() : ''));
+    $('#listDate').textContent = fmtDate(day.date || todayKey());
+    const plans = planItems(), dones = doneItems();
+    $('#listLeft').textContent = plans.length;
+    $('#plans').innerHTML = plans.length
+      ? plans.map(it => `<li class="plan" data-id="${esc(it.id)}">
+          <div class="plan-name">${esc(it.name)}</div>
+          <div class="tags">${tagsHTML(it, true)}</div>
+          <div class="plan-row">
+            <button type="button" class="btn side" data-act="edit">直す</button>
+            <button type="button" class="btn side danger" data-act="del" aria-label="${esc(it.name)}を消す">消す</button>
+            <button type="button" class="btn done-btn" data-act="done">✓ 配達した</button>
+          </div>
+        </li>`).join('')
+      : `<li class="empty-list">${dones.length
+          ? '登録した園は全部、配達ずみです。<br>おつかれさまでした！'
+          : 'まだ園が登録されていません。<br>上の「園の数を入れる」から、<br>園ごとの数を入れてください（順番は自由）。'}</li>`;
+    $('#doneHead').hidden = !dones.length;
+    $('#doneCount').textContent = dones.length ? `${dones.length}園` : '';
+    $('#dones').innerHTML = dones.map(it => `<li data-id="${esc(it.id)}">
+        <span class="dn-name">${esc(it.name)}<small>✓ ${fmtTime(it.done)} 配達</small></span>
+        <button type="button" class="btn small" data-act="undo">取り消す</button>
+      </li>`).join('');
+  }
+  function findItem(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return null;
+    const li = btn.closest('[data-id]');
+    if (!li) return null;
+    const it = day.items.find(x => x.id === li.dataset.id);
+    return it ? { act: btn.dataset.act, it } : null;
+  }
+  $('#plans').addEventListener('click', e => {
+    const hit = findItem(e);
+    if (!hit) return;
+    const { act, it } = hit;
+    if (act === 'done') {
+      it.done = Date.now();
+      saveDay(); buzz([20, 40, 20]); render();
+      toast(`「${it.name}」を配達ずみにしました${shortageText()}`, '元に戻す', () => { it.done = 0; saveDay(); render(); });
+    } else if (act === 'edit') {
+      buzz(8);
+      editId = it.id;
+      draft = blankDraft();
+      ALL.forEach(k => { draft[k] = it[k] ? String(it[k]) : ''; });
+      pendingName = '';
+      active.input = 'brown';
+      showView('input');
+    } else if (act === 'del') {
+      const idx = day.items.indexOf(it);
+      day.items.splice(idx, 1);
+      saveDay(); buzz(12); render();
+      toast(`「${it.name}」を消しました`, '元に戻す', () => { day.items.splice(Math.min(idx, day.items.length), 0, it); saveDay(); render(); });
+    }
+  });
+  $('#dones').addEventListener('click', e => {
+    const hit = findItem(e);
+    if (!hit || hit.act !== 'undo') return;
+    const { it } = hit;
+    const was = it.done;
+    it.done = 0;
+    saveDay(); buzz(12); render();
+    toast(`「${it.name}」を「まだ」に戻しました`, '元に戻す', () => { it.done = was; saveDay(); render(); });
+  });
+  $('#btnAdd').addEventListener('click', () => {
+    buzz(8);
+    if (editId) { editId = null; draft = blankDraft(); pendingName = ''; }
+    showView('input');
+  });
+  function updateBadge() {
+    const n = planItems().length;
+    el.badge.hidden = !n;
+    el.badge.textContent = n;
+  }
+
   // ---------- 残り画面 ----------
   function blockHTML(k, label) {
-    const s = startOf(k), u = usedOf(k), l = s - u;
+    const s = startOf(k), u = usedOf(k), l = s - u, p = planOf(k);
     return `<div class="lblock">
       ${label ? `<div class="blk-name${k === 'rice' ? ' is-rice' : ''}">${label}<small>1ケース ${capOf(k)}個入り</small></div>` : ''}
       <div class="lmain"><span class="lab">残り</span>${caseHTML(l, k, true)}<span class="total${l < 0 ? ' bad' : ''}">合計<b>${l}</b>個</span></div>
       <div class="lsub">はじめ <b>${s}</b>個${s ? `（${caseText(s, k)}）` : ''}</div>
       <div class="lsub">配達で <b>−${u}</b>個${u ? `（${caseText(u, k)}）` : ''}</div>
+      ${p ? `<div class="lsub later">まだの園の分 <b>${p}</b>個 → 全部配ると残り <b>${l - p}</b>個</div>` : ''}
     </div>`;
   }
-  function tagsHTML(it) {
-    const ks = TRAYS.map(t => t.k).concat(settings.riceSeparate ? ['rice'] : []);
-    const tags = ks.filter(k => it[k] > 0).map(k => `<span class="tag c-${k}"><span class="sw"></span>${info(k).short} ${it[k]}<small>個</small></span>`);
-    return tags.length ? tags.join('') : '<span class="note">（0個）</span>';
+  // 配達した順に、その園を配ったあとの残り（ケース・余り・総数）を色ごとに出す
+  function recordsHTML() {
+    const dones = doneItems();
+    if (!dones.length) return '<li class="empty-list">まだ配達した園はありません。<br>「配達」タブで「✓ 配達した」を押すと、<br>その時点の残りがここに出ます。</li>';
+    const run = {};
+    ALL.forEach(k => { run[k] = startOf(k); });
+    const keys = ['brown', 'green', 'red', 'silver', 'rice'];
+    return dones.map((it, i) => {
+      const cells = keys.map(k => {
+        const v = pick(it, k);
+        run[k] -= v;
+        const l = run[k];
+        const label = k === 'rice' ? 'ご飯' : info(k).name;
+        const given = v ? `<span class="given c-${k}"><b>${v}</b>個</span>` : '<span class="mut">—</span>';
+        let rest;
+        if (l < 0) rest = `<span class="span2 bad">不足 ${-l}個</span>`;
+        else { const { trays, rest: r } = split(l, capOf(k)); rest = `<span><b>${trays}</b>ケース</span><span><b>${r}</b>個</span>`; }
+        return `<span class="tn c-${k}"><span class="sw"></span>${label}</span>${given}${rest}<span${l < 0 ? ' class="bad"' : ''}><b>${l}</b>個</span>`;
+      }).join('');
+      return `<li class="rec">
+        <div class="rec-head"><span class="no">${i + 1}</span><b>${esc(it.name)}</b><small>${fmtTime(it.done)} 配達</small></div>
+        <div class="rtable">
+          <span class="th" style="text-align:left">トレイ</span><span class="th">配達</span><span class="th">残りケース</span><span class="th">余り</span><span class="th">残り総数</span>
+          ${cells}
+        </div>
+      </li>`;
+    }).join('');
   }
   function renderLeft() {
-    const note = stale() ? staleHTML()
-      : !hasStart() ? '<span>まだ「はじめの数」が入っていません</span><button type="button" class="btn small" data-go="start">はじめの数へ</button>' : '';
-    const n = $('#leftNotice');
-    n.innerHTML = note;
-    n.hidden = !note;
+    setNotice($('#leftNotice'), stale() ? staleHTML() : (!hasStart() ? noStartHTML() : ''));
     $('#leftDate').textContent = fmtDate(day.date || todayKey());
-    $('#leftCount').textContent = day.items.length;
+    $('#leftCount').textContent = doneItems().length;
     $('#leftCards').innerHTML = TRAYS.map(t => {
       const body = t.k === 'silver' ? blockHTML('silver', 'お弁当') + blockHTML('rice', 'ご飯') : blockHTML(t.k);
       const full = t.k === 'silver' ? '先生のお弁当とご飯' : t.full;
       return `<article class="lcard c-${t.k}"><div class="lhead"><b>${t.name}</b><small>${full}</small></div>${body}</article>`;
     }).join('');
-    const box = $('#entries');
-    box.innerHTML = day.items.length
-      ? day.items.map(it => `<li class="entry" data-id="${esc(it.id)}">
-          <div class="entry-body">
-            <div class="entry-name">${esc(it.name)}<small>${fmtTime(it.t)}</small></div>
-            <div class="tags">${tagsHTML(it)}</div>
-          </div>
-          <button type="button" class="del" data-act="del" aria-label="${esc(it.name)}の記録を消す">×</button>
-        </li>`).join('')
-      : '<li class="empty-list">まだ配達の記録はありません。<br>「配達」で数を入れて「記録」を押すと、<br>ここにたまり、残りから引かれます。</li>';
+    $('#records').innerHTML = recordsHTML();
     $('#btnNewDay').hidden = !day.items.length;
   }
-  $('#entries').addEventListener('click', e => {
-    const btn = e.target.closest('[data-act="del"]');
-    if (!btn) return;
-    const id = btn.closest('.entry').dataset.id;
-    const idx = day.items.findIndex(it => it.id === id);
-    if (idx < 0) return;
-    const [gone] = day.items.splice(idx, 1);
-    saveDay(); buzz(12); render();
-    toast(`「${gone.name}」の記録を消しました`, '元に戻す', () => {
-      day.items.splice(Math.min(idx, day.items.length), 0, gone);
-      saveDay(); render();
-    });
-  });
 
   function newDay() {
     const n = day.items.length;
-    if (n && !confirm(`配達の記録 ${n} 件を消して、新しい日をはじめます。\n「はじめの数」は残しておくので、今日の数に直してください。`)) return;
+    if (n && !confirm(`登録した園 ${n} 件（配達ずみ・まだの両方）を消して、新しい日をはじめます。\n「はじめの数」は残しておくので、今日の数に直してください。`)) return;
     day.items = [];
     day.date = todayKey();
     saveDay();
     draft = blankDraft();
-    active.deliver = 'brown';
+    editId = null;
+    pendingName = '';
+    active.input = 'brown';
     active.start = 'brown';
     showView('start');
     toast('新しい日をはじめました。はじめの数を確かめてください');
@@ -786,16 +1023,32 @@
       const parts = t.k === 'silver' ? [['silver', 'お弁当'], ['rice', 'ご飯']] : [[t.k, '']];
       parts.forEach(([k, lab]) => {
         const s = startOf(k), u = usedOf(k), l = s - u;
-        const left = l < 0 ? `${-l}個 足りない` : `${l}個（${caseText(l, k)}）`;
-        lines.push(`${t.name}（${t.who}）${lab}：残り ${left}　はじめ ${s}個／配達 ${u}個`);
+        const left = l < 0 ? `${-l}個 足りない` : `残り ${l}個（${caseText(l, k)}）`;
+        lines.push(`${t.name}（${t.who}）${lab}：${left}　はじめ ${s}個／配達 ${u}個`);
       });
     });
-    if (day.items.length) {
-      lines.push('― 配達の記録 ―');
-      const ks = TRAYS.map(t => t.k).concat(settings.riceSeparate ? ['rice'] : []);
-      day.items.forEach((it, i) => {
-        const detail = ks.filter(k => it[k] > 0).map(k => `${info(k).short}${it[k]}`).join('・') || '0個';
-        lines.push(`${i + 1}. ${it.name}（${fmtTime(it.t)}）${detail}`);
+    const dones = doneItems();
+    if (dones.length) {
+      lines.push('― 配達の記録（配達した順）―');
+      const run = {};
+      ALL.forEach(k => { run[k] = startOf(k); });
+      dones.forEach((it, i) => {
+        lines.push(`${i + 1}. ${it.name}（${fmtTime(it.done)}）`);
+        ALL.forEach(k => {
+          const v = pick(it, k);
+          run[k] -= v;
+          if (!v) return;
+          const l = run[k];
+          lines.push(`　${info(k).name} ${v}個 → ${l < 0 ? `${-l}個 足りない` : `残り ${l}個（${caseText(l, k)}）`}`);
+        });
+      });
+    }
+    const plans = planItems();
+    if (plans.length) {
+      lines.push('― まだ配達していない園 ―');
+      plans.forEach(it => {
+        const detail = rowKeys().filter(k => pick(it, k) > 0).map(k => `${info(k).short}${pick(it, k)}`).join('・') || '0個';
+        lines.push(`・${it.name}：${detail}`);
       });
     }
     return lines.join('\n');
@@ -820,18 +1073,217 @@
     toast(await copyText(text) ? '残りをコピーしました（LINEなどに貼り付けできます）' : 'この端末ではコピーできませんでした');
   });
 
+  // ---------- 音声入力 ----------
+  // 例：「さくら保育園 茶色30 緑2 赤5 シルバー3」「全部200」「茶色 1ケース6個」
+  const VOICE_WORDS = {
+    all: ['全部', 'ぜんぶ', 'ゼンブ', '全て', 'すべて', 'スベテ', 'みんな', '全色'],
+    brown: ['茶色', 'ちゃいろ', 'チャイロ', 'ブラウン', '幼児', '茶'],
+    green: ['アレルギー', 'あれるぎー', '緑色', '緑', 'みどり', 'ミドリ', 'グリーン'],
+    red: ['2歳児', '2さいじ', 'にさいじ', '2歳', '赤色', '赤', 'あか', 'アカ', 'レッド'],
+    silver: ['シルバー', 'しるばー', 'シルバ', '銀色', '銀', 'ぎん', 'ギン', '先生', 'せんせい', 'センセイ'],
+    rice: ['ご飯', 'ごはん', 'ゴハン', '御飯', 'ライス', 'お米', '米']
+  };
+  const WORD_KEY = {};
+  Object.entries(VOICE_WORDS).forEach(([k, ws]) => ws.forEach(w => { WORD_KEY[w] = k; }));
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const VOICE_RE = new RegExp(Object.keys(WORD_KEY).sort((a, b) => b.length - a.length).map(reEsc).join('|'), 'g');
+  const UNIT_RE = /(\d+)\s*(?:ケース|けーす|ケ|箱|はこ|トレイ|トレー|とれい)\s*(?:と|プラス|足す|\+)?\s*(?:(\d+)\s*(?:個|こ)?)?/;
+
+  // 漢数字（二百五十 など）や算用数字を数にする
+  function toNumber(s) {
+    const d = { '〇': 0, '零': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    for (let i = 0; i <= 9; i++) d[String(i)] = i;
+    const u = { '十': 10, '百': 100, '千': 1000 };
+    const cs = Array.from(s);
+    if (!cs.some(c => c in u)) return Number(cs.map(c => d[c]).join(''));
+    let total = 0, digits = '';
+    cs.forEach(c => {
+      if (c in u) { total += (digits ? Number(digits) : 1) * u[c]; digits = ''; }
+      else digits += d[c];
+    });
+    return total + (digits ? Number(digits) : 0);
+  }
+  function qty(seg, k) {
+    const m = seg.match(UNIT_RE);
+    if (m) return Number(m[1]) * capOf(k || 'brown') + (m[2] ? Number(m[2]) : 0);
+    const n = seg.match(/\d+/);
+    return n ? Number(n[0]) : null;
+  }
+  function parseVoice(raw, withName) {
+    let s = String(raw || '').normalize('NFKC').trim();
+    let name = '';
+    if (withName) {
+      const known = names.slice().sort((a, b) => b.length - a.length).find(n => n && s.replace(/\s/g, '').startsWith(n.replace(/\s/g, '')));
+      if (known) {
+        // 名前の文字数ぶんを先頭から取る（途中の空白は数えない）
+        let count = known.replace(/\s/g, '').length, i = 0;
+        while (count > 0 && i < s.length) { if (!/\s/.test(s[i])) count--; i++; }
+        name = known; s = s.slice(i);
+      } else {
+        const m = s.match(/^(.{1,20}?(?:認定こども園|こども園|保育園|幼稚園|保育所|園))/);
+        if (m && !/\d/.test(m[1]) && !new RegExp(VOICE_RE.source).test(m[1])) { name = m[1].trim(); s = s.slice(m[1].length); }
+      }
+    }
+    s = s.replace(/[、。,.・!?！？]/g, ' ').replace(/(ゼロ|ぜろ|なし|無し)/g, '0');
+    s = s.replace(/[0-9〇零一二三四五六七八九十百千]+/g, m => String(toNumber(m)));
+    const hits = [];
+    VOICE_RE.lastIndex = 0;
+    let m;
+    while ((m = VOICE_RE.exec(s))) hits.push({ k: WORD_KEY[m[0]], start: m.index, end: m.index + m[0].length });
+    const vals = {};
+    let all = null, single = null, select = null;
+    hits.forEach((h, i) => {
+      const seg = s.slice(h.end, i + 1 < hits.length ? hits[i + 1].start : s.length);
+      const n = qty(seg, h.k === 'all' ? 'brown' : h.k);
+      if (n == null) return;
+      if (h.k === 'all') all = n; else vals[h.k] = n;
+    });
+    if (!hits.length) single = qty(s, active[view] || 'brown');
+    else if (hits.length === 1 && all == null && !Object.keys(vals).length && hits[0].k !== 'all') select = hits[0].k;
+    if (withName && !name && hits.length) {
+      const pre = s.slice(0, hits[0].start).replace(/(は|の|に|へ|で|が|を)\s*$/, '').trim();
+      if (pre.length >= 2 && !/\d/.test(pre)) name = pre.slice(0, 30);
+    }
+    const found = Object.keys(vals).length + (all != null ? 1 : 0) + (single != null ? 1 : 0) + (select ? 1 : 0) + (name ? 1 : 0);
+    return { vals, all, single, select, name, found };
+  }
+  function applyVoice(p) {
+    const d = src();
+    const st = view === 'start';
+    const done = [], skipped = [];
+    const setVal = (k, v) => {
+      if (v > 9999) { skipped.push(`${info(k).short}${v}`); return; }
+      d[k] = v ? String(v) : '';
+      if (st) commitStart(k);
+      const card = el.cards.find(c => c.dataset.f === k);
+      if (card) { card.classList.remove('heard'); void card.offsetWidth; card.classList.add('heard'); }
+    };
+    if (p.all != null) { order().forEach(k => setVal(k, p.all)); done.push(`全部 ${p.all}`); }
+    let riceIgnored = false;
+    Object.entries(p.vals).forEach(([k, v]) => {
+      if (k === 'rice' && !settings.riceSeparate) { riceIgnored = true; return; }
+      setVal(k, v);
+      done.push(`${info(k).short}${v}`);
+      active[view] = k;
+    });
+    if (p.single != null) { const k = active[view]; setVal(k, p.single); done.push(`${info(k).short}${p.single}`); }
+    if (p.select) { active[view] = p.select; done.push(`${info(p.select).name}をえらびました`); }
+    if (!st && p.name) pendingName = p.name;
+    if (st) saveDay();
+    buzz([20, 40, 20]);
+    renderInput();
+    let msg;
+    if (done.length) {
+      msg = `${done.join('・')}${p.select && done.length === 1 ? '' : ' を入れました'}`;
+      if (!st && p.name) msg += `（${p.name}）`;
+    } else msg = !st && p.name ? `園の名前「${p.name}」を聞き取りました` : '入れられる数がありませんでした';
+    if (riceIgnored) msg += '／ご飯はシルバーと同じ数で計算します';
+    if (skipped.length) msg += `／大きすぎる数は入れていません（${skipped.join('・')}）`;
+    toast(msg);
+  }
+
+  const VOICE_ERR = {
+    'not-allowed': 'マイクが使えません。スマホの設定で、ブラウザ（またはこのアプリ）のマイクを「許可」にしてください',
+    'service-not-allowed': 'マイクが使えません。スマホの設定で、ブラウザ（またはこのアプリ）のマイクを「許可」にしてください',
+    'no-speech': '声が聞こえませんでした',
+    'audio-capture': 'マイクが見つかりません',
+    'network': '音声入力にはインターネット接続が必要です。電波のある場所で使うか、テンキーで入れてください',
+    'language-not-supported': 'この端末では日本語の音声入力が使えません',
+    parse: '色と数が聞き取れませんでした'
+  };
+  let recog = null;
+  function voiceUI(state, msg, heard) {
+    const listening = state === 'listen';
+    $('#vRing').className = `mic-ring ${listening ? 'on' : 'off'}`;
+    $('#vStatus').textContent = listening ? '聞いています… どうぞ話してください' : msg;
+    if (listening) $('#vText').textContent = '';
+    else if (heard != null) $('#vText').textContent = heard ? `「${heard}」` : '';
+    $('#vRetry').hidden = listening;
+    $('#vHint').innerHTML = view === 'start'
+      ? '例：<b>「茶色200 緑180 赤150 シルバー200」</b><br><b>「全部200」</b>で4色まとめて入ります。'
+      : '例：<b>「さくら保育園 茶色30 緑2 赤5 シルバー3」</b><br>「1ケース6個」のようにも言えます。色を言わずに数だけ言うと、えらんでいる色に入ります。';
+  }
+  function openVoice() {
+    const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Ctor) { toast('この端末では音声入力が使えません。テンキーで入れてください'); return; }
+    voiceUI('listen');
+    if (!el.dlgVoice.open) el.dlgVoice.showModal();
+    listen(Ctor);
+  }
+  function listen(Ctor) {
+    stopVoice();
+    const r = new Ctor();
+    r.lang = 'ja-JP';
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 3;
+    let finals = [], alts = null, err = null;
+    r.onresult = e => {
+      let interim = '';
+      finals = []; alts = null;
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) {
+          finals.push(res[0].transcript);
+          if (e.results.length === 1) alts = Array.from(res, a => a.transcript);
+        } else interim += res[0].transcript;
+      }
+      $('#vText').textContent = finals.join('') + interim;
+    };
+    r.onerror = e => { err = (e && e.error) || 'error'; };
+    r.onend = () => {
+      if (recog !== r) return; // 「やめる」で止めたとき
+      recog = null;
+      const cands = alts && alts.length ? alts : (finals.length ? [finals.join('')] : []);
+      if (cands.length) heard(cands);
+      else if (err === 'aborted') el.dlgVoice.close();
+      else voiceUI('fail', VOICE_ERR[err || 'no-speech'] || '音声入力を始められませんでした', null);
+    };
+    recog = r;
+    try { r.start(); } catch (_) { recog = null; voiceUI('fail', '音声入力を始められませんでした', null); }
+  }
+  function heard(cands) {
+    for (const c of cands) {
+      const p = parseVoice(c, view === 'input');
+      if (p.found) { el.dlgVoice.close(); applyVoice(p); return; }
+    }
+    buzz([30, 40, 30]);
+    voiceUI('fail', VOICE_ERR.parse, cands[0]);
+  }
+  function stopVoice() {
+    if (!recog) return;
+    const r = recog;
+    recog = null;
+    try { r.abort(); } catch (_) {}
+  }
+  $('#vCancel').addEventListener('click', () => el.dlgVoice.close());
+  $('#vRetry').addEventListener('click', () => { buzz(12); openVoice(); });
+  el.dlgVoice.addEventListener('close', stopVoice);
+
   // ---------- 画面切り替え ----------
-  function render() { if (isInput()) renderInput(); else renderLeft(); }
+  function render() {
+    if (isInput()) renderInput();
+    else if (view === 'list') renderList();
+    else renderLeft();
+    updateBadge();
+  }
   function showView(v) {
     if (v === 'start' && view !== 'start') fillStartDraft();
     view = v;
     el.viewInput.hidden = !isInput();
+    el.viewList.hidden = v !== 'list';
     el.viewLeft.hidden = v !== 'left';
-    $$('.tab[data-view]').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+    const tab = v === 'input' ? 'list' : v;
+    $$('.tab[data-view]').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
     if (v === 'left') el.viewLeft.scrollTop = 0;
+    if (v === 'list') el.viewList.scrollTop = 0;
     render();
   }
-  $$('.tab[data-view]').forEach(t => t.addEventListener('click', () => { buzz(8); showView(t.dataset.view); }));
+  $$('.tab[data-view]').forEach(t => t.addEventListener('click', () => {
+    buzz(8);
+    if (t.dataset.view === 'list' && editId) { editId = null; draft = blankDraft(); pendingName = ''; }
+    showView(t.dataset.view);
+  }));
 
   // ---------- 設定 ----------
   const sCap = { cap: $('#sCap'), capRice: $('#sCapRice') };
@@ -858,7 +1310,7 @@
         startDraft.rice = day.start.rice ? String(day.start.rice) : '';
         draft.rice = draft.silver;
       } else {
-        if (active.deliver === 'rice') active.deliver = 'silver';
+        if (active.input === 'rice') active.input = 'silver';
         if (active.start === 'rice') active.start = 'silver';
       }
     }
@@ -881,7 +1333,7 @@
     const box = $('#installBox');
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (standalone) box.innerHTML = '<p>✓ アプリとして入っています。ネットがなくても使えます。</p>';
+    if (standalone) box.innerHTML = '<p>✓ アプリとして入っています。ネットがなくても使えます（音声入力はネットが必要なことがあります）。</p>';
     else if (installPrompt) box.innerHTML = '<p style="margin-bottom:8px">ホーム画面にアイコンを置いて、アプリとして使えます。</p><button type="button" class="btn primary wide" id="btnInstall">アプリとして追加する</button>';
     else if (location.protocol === 'file:') box.innerHTML = '<p>いまはファイルとして開いています。計算はこのまま使えます。ホーム画面に入れたいときは、配布用のアドレス（URL）から開いてください。</p>';
     else if (isIOS) box.innerHTML = '<p>Safari の<b>共有ボタン</b>（□に↑）→「<b>ホーム画面に追加</b>」で、アプリとして使えます。</p>';
@@ -904,7 +1356,7 @@
   });
 
   // ダイアログの外側をタップしたら閉じる
-  [el.dlgRec, el.dlgSettings].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  [el.dlgRec, el.dlgVoice, el.dlgSettings].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
   // ---------- お知らせ ----------
   let toastTimer = null;
@@ -916,7 +1368,7 @@
     btn.onclick = () => { t.hidden = true; if (action) action(); };
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, actionLabel ? 6000 : 4000);
+    toastTimer = setTimeout(() => { t.hidden = true; }, actionLabel ? 6000 : 4500);
   }
 
   // ---------- オフライン対応 ----------
@@ -927,7 +1379,7 @@
   // 他の画面から戻ったときに日付が変わっていたら知らせる
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') render(); });
 
-  showView(hasStart() ? 'deliver' : 'start');
+  showView(hasStart() ? 'list' : 'start');
 })();
 </script>
 </body>

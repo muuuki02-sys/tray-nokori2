@@ -4,10 +4,10 @@
 // 同じアドレス（github.io）にある他のアプリが、保存場所（Cache Storage）を
 // まとめて消してしまうことがあるため、予備をもう1か所（IndexedDB）にも保存する。
 // こうすると他のアプリに影響されず、電波がなくても開ける。
-const VERSION = '1.0.0';
-const PREFIX = 'tray-nokori-';
+const VERSION = '2.0.0';
+const PREFIX = 'tray-nokori2-';
 const CACHE = PREFIX + VERSION;
-const DB_NAME = 'tray-nokori-offline';
+const DB_NAME = 'tray-nokori2-offline';
 const FILES = [
   './',
   './index.html',
