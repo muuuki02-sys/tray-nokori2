@@ -129,7 +129,8 @@
     min-height: 0; padding: 0; transition: transform .05s, box-shadow .05s;
   }
   .key:active, .key.flash { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-shadow); filter: brightness(.9); }
-  .key.zero { grid-column: span 2; }
+  .key.allclear { color: var(--danger); font-size: clamp(19px, 3.4vh, 27px); line-height: 1; }
+  .key.allclear small { font-size: 11px; font-weight: 800; }
   .key.fn { background: var(--surface-2); font-size: clamp(14px, 2.2vh, 17px); }
   .key.fn svg { width: clamp(24px, 4vh, 32px); height: clamp(24px, 4vh, 32px); }
   .key.clear { color: var(--danger); font-size: clamp(22px, 4.2vh, 34px); }
@@ -182,10 +183,6 @@
   .dones li { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 8px 8px 8px 12px; }
   .dones .dn-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
   .dones .dn-name small { display: block; font-size: 13px; color: var(--ok); }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-  .tag { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--c-soft); border: 1px solid var(--c-line); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .tag .sw { align-self: center; }
-  .tag small { font-size: 12px; color: var(--muted); font-weight: 700; }
 
   /* 残り */
   .lcards { display: flex; flex-direction: column; gap: 10px; }
@@ -225,6 +222,8 @@
   .rtable { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, .85fr) minmax(0, 1.05fr); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .rtable > span { padding: 6px 3px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; overflow: hidden; }
   .rtable > .th { border-top: none; font-size: 11px; color: var(--muted); padding: 2px 3px 4px; }
+  .rtable > .th.tl { text-align: left; }
+  .plan-cap { margin: 0 0 -6px; font-size: 13px; font-weight: 800; color: var(--muted); }
   .rtable > .tn { text-align: left; display: flex; align-items: center; gap: 5px; color: var(--c); font-weight: 800; font-size: 14px; }
   .rtable b { font-size: 17px; color: var(--ink); }
   .rtable .given b { color: var(--c); }
@@ -364,7 +363,8 @@
       <button type="button" class="key fn next" data-key="next" id="keyNext" aria-label="次の色へ">
         <span>次へ ▶</span><small id="nextName"></small>
       </button>
-      <button type="button" class="key zero" data-key="0">0</button>
+      <button type="button" class="key fn allclear" data-key="allclear" id="keyAC" aria-label="全部の色の数を消す"><span>AC</span><small>全部消す</small></button>
+      <button type="button" class="key" data-key="0">0</button>
       <button type="button" class="key fn mic" data-key="mic" id="keyMic" aria-label="声で入れる">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg>
         <span>声</span>
@@ -389,7 +389,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         <span>園の数を入れる<br><small>テンキーでも、声でも</small></span>
       </button>
-      <p class="note">配達した園から「✓ 配達した」を押してください。<b>順番はいつでも自由</b>です。</p>
+      <p class="note">配達した園から「✓ 配達した」を押してください。<b>順番はいつでも自由</b>です。<br>各園の表は「いまの残り」からその園の分を引いた数です。配達するたびに計算し直します。</p>
       <ul class="plans" id="plans"></ul>
       <h3 class="sec" id="doneHead">配達ずみ<small id="doneCount"></small></h3>
       <ul class="dones" id="dones"></ul>
@@ -618,7 +618,7 @@
     viewInput: $('#viewInput'), viewList: $('#viewList'), viewLeft: $('#viewLeft'),
     inPill: $('#inPill'), inTitle: $('#inTitle'), inSub: $('#inSub'), inNotice: $('#inNotice'), btnBack: $('#btnBack'),
     cards: $$('.card'), riceCard: $('#riceCard'), riceLine: $('#riceLine'),
-    keyAct: $('#keyAct'), actLabel: $('#actLabel'), icoRec: $('#icoRec'), icoDone: $('#icoDone'), nextName: $('#nextName'),
+    keyAct: $('#keyAct'), keyAC: $('#keyAC'), actLabel: $('#actLabel'), icoRec: $('#icoRec'), icoDone: $('#icoDone'), nextName: $('#nextName'),
     badge: $('#badge'), dlgRec: $('#dlgRec'), dlgVoice: $('#dlgVoice'), dlgSettings: $('#dlgSettings')
   };
 
@@ -690,6 +690,7 @@
     el.icoDone.toggleAttribute('hidden', !st);
     el.keyAct.classList.toggle('done', st);
     el.keyAct.disabled = !st && !draftAny();
+    el.keyAC.disabled = !order().some(k => d[k] !== '') && (st || !pendingName);
   }
 
   // ---------- 振動・画面スリープ防止 ----------
@@ -719,6 +720,7 @@
     const d = src();
     const f = active[view];
     if (key === 'mic') { buzz(12); openVoice(); return; }
+    if (key === 'allclear') { allClear(); return; }
     if (key === 'act') {
       if (view === 'start') { buzz(12); showView('list'); } else openRecord();
       return;
@@ -737,6 +739,30 @@
     if (view === 'start') { commitStart(f); saveDay(); }
     buzz(12);
     renderInput();
+  }
+  // AC：全部の色の数を消す（まちがえて押しても「元に戻す」で戻せる）
+  function allClear() {
+    const st = view === 'start';
+    const d = src();
+    if (!order().some(k => d[k] !== '') && (st || !pendingName)) { buzz([30, 40, 30]); return; }
+    const before = Object.assign({}, d), beforeName = pendingName, beforeActive = active[view];
+    ALL.forEach(k => { d[k] = ''; });
+    if (st) { ALL.forEach(commitStart); saveDay(); } else pendingName = '';
+    active[view] = 'brown';
+    buzz([20, 40, 20]);
+    renderInput();
+    toast(st ? 'はじめの数を全部消しました' : '入れた数を全部消しました', '元に戻す', () => {
+      if (st) {
+        Object.assign(startDraft, before);
+        ALL.forEach(commitStart); saveDay();
+        active.start = beforeActive;
+      } else if (draft === d) { // その後に登録していなければ戻す
+        Object.assign(draft, before);
+        pendingName = beforeName;
+        active.input = beforeActive;
+      }
+      render();
+    });
   }
   $$('.key').forEach(k => k.addEventListener('click', () => press(k.dataset.key)));
   el.cards.forEach(card => card.addEventListener('click', () => {
@@ -762,7 +788,8 @@
     let key = null;
     if (/^\d$/.test(e.key)) key = e.key;
     else if (e.key === 'Backspace') key = 'back';
-    else if (e.key === 'Escape' || e.key === 'Delete') key = 'clear';
+    else if (e.key === 'Escape') key = 'clear';
+    else if (e.key === 'Delete') key = 'allclear';
     else if (e.key === 'Enter') key = view === 'start' ? 'next' : 'act';
     else if (e.key === 'Tab') key = e.shiftKey ? 'prev' : 'next';
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') key = 'next';
@@ -859,13 +886,22 @@
   $('#recCancel').addEventListener('click', () => el.dlgRec.close());
 
   // ---------- 配達する園の一覧 ----------
-  function tagsHTML(it, withCases) {
-    const tags = rowKeys().filter(k => pick(it, k) > 0).map(k => {
-      const v = pick(it, k);
-      const cs = withCases && v >= capOf(k) ? `<small>${caseText(v, k)}</small>` : '';
-      return `<span class="tag c-${k}"><span class="sw"></span>${info(k).short} ${v}<small>個</small>${cs}</span>`;
-    });
-    return tags.length ? tags.join('') : '<span class="note">（0個）</span>';
+  // 色ごとに「配達する数 → 残りケース・余り・残り総数」を並べる表（一覧と配達の記録で共通）
+  const TABLE_HEAD = '<span class="th tl">トレイ</span><span class="th">配達</span><span class="th">残りケース</span><span class="th">余り</span><span class="th">残り総数</span>';
+  function tableRow(k, v, l) {
+    const label = k === 'rice' ? 'ご飯' : info(k).name;
+    const given = v ? `<span class="given c-${k}"><b>${v}</b>個</span>` : '<span class="mut">—</span>';
+    let rest;
+    if (l < 0) rest = `<span class="span2 bad">不足 ${-l}個</span>`;
+    else { const { trays, rest: r } = split(l, capOf(k)); rest = `<span><b>${trays}</b>ケース</span><span><b>${r}</b>個</span>`; }
+    return `<span class="tn c-${k}"><span class="sw"></span>${label}</span>${given}${rest}<span${l < 0 ? ' class="bad"' : ''}><b>${l}</b>個</span>`;
+  }
+  // まだ配達していない園：「いまの残り」からこの園の分を引いた数（配達するたびに計算し直す）
+  function planTableHTML(it) {
+    const keys = ALL.filter(k => pick(it, k) > 0);
+    if (!keys.length) return '<p class="note">（数が入っていません）</p>';
+    return `<p class="plan-cap">この園に配ったあとの残り</p>
+      <div class="rtable">${TABLE_HEAD}${keys.map(k => tableRow(k, pick(it, k), leftOf(k) - pick(it, k))).join('')}</div>`;
   }
   function renderList() {
     setNotice($('#listNotice'), stale() ? staleHTML() : (!hasStart() ? noStartHTML() : ''));
@@ -875,7 +911,7 @@
     $('#plans').innerHTML = plans.length
       ? plans.map(it => `<li class="plan" data-id="${esc(it.id)}">
           <div class="plan-name">${esc(it.name)}</div>
-          <div class="tags">${tagsHTML(it, true)}</div>
+          ${planTableHTML(it)}
           <div class="plan-row">
             <button type="button" class="btn side" data-act="edit">直す</button>
             <button type="button" class="btn side danger" data-act="del" aria-label="${esc(it.name)}を消す">消す</button>
@@ -960,25 +996,15 @@
     if (!dones.length) return '<li class="empty-list">まだ配達した園はありません。<br>「配達」タブで「✓ 配達した」を押すと、<br>その時点の残りがここに出ます。</li>';
     const run = {};
     ALL.forEach(k => { run[k] = startOf(k); });
-    const keys = ['brown', 'green', 'red', 'silver', 'rice'];
     return dones.map((it, i) => {
-      const cells = keys.map(k => {
+      const cells = ALL.map(k => {
         const v = pick(it, k);
         run[k] -= v;
-        const l = run[k];
-        const label = k === 'rice' ? 'ご飯' : info(k).name;
-        const given = v ? `<span class="given c-${k}"><b>${v}</b>個</span>` : '<span class="mut">—</span>';
-        let rest;
-        if (l < 0) rest = `<span class="span2 bad">不足 ${-l}個</span>`;
-        else { const { trays, rest: r } = split(l, capOf(k)); rest = `<span><b>${trays}</b>ケース</span><span><b>${r}</b>個</span>`; }
-        return `<span class="tn c-${k}"><span class="sw"></span>${label}</span>${given}${rest}<span${l < 0 ? ' class="bad"' : ''}><b>${l}</b>個</span>`;
+        return tableRow(k, v, run[k]);
       }).join('');
       return `<li class="rec">
         <div class="rec-head"><span class="no">${i + 1}</span><b>${esc(it.name)}</b><small>${fmtTime(it.done)} 配達</small></div>
-        <div class="rtable">
-          <span class="th" style="text-align:left">トレイ</span><span class="th">配達</span><span class="th">残りケース</span><span class="th">余り</span><span class="th">残り総数</span>
-          ${cells}
-        </div>
+        <div class="rtable">${TABLE_HEAD}${cells}</div>
       </li>`;
     }).join('');
   }
