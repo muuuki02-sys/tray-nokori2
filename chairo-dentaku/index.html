@@ -178,11 +178,18 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 34vh; overflow-y: auto; }
   .chip { border: 2px solid var(--brown-line); background: var(--brown-soft); border-radius: 999px; font-size: 16px; font-weight: 700; padding: 0 14px; min-height: 44px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .v-how { display: flex; align-items: center; gap: 10px; }
-  .ring { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: var(--mic); color: #fff; display: flex; align-items: center; justify-content: center; position: relative; }
+  .ring { border: none; padding: 0; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: var(--mic); color: #fff; display: flex; align-items: center; justify-content: center; position: relative; }
   .ring svg { width: 26px; height: 26px; }
   .ring.live::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid var(--mic); animation: pulse 1.2s ease-out infinite; }
   @keyframes pulse { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .ring.live::after { animation: none; } }
+  .kbd { flex: 0 0 auto; width: 96px; height: 66px; }
+  .kbd .k0 { fill: var(--surface-2); stroke: var(--line); }
+  .kbd .k1 { fill: var(--surface); }
+  .kbd .k2 { fill: var(--mic); }
+  .kbd .k3 { fill: #fff; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; }
+  .kbd .k3 path { fill: none; }
+  .v-help { font-size: 14px !important; line-height: 1.5 !important; color: var(--muted); }
   .v-how p { font-weight: 700; font-size: 16px; line-height: 1.45; }
   .v-heard { min-height: 28px; font-size: 16px; font-weight: 700; line-height: 1.45; }
   .v-heard.bad { color: var(--bad); }
@@ -275,11 +282,18 @@
 <dialog id="dlgVoice" class="top" aria-labelledby="vHow">
   <div class="dlg">
     <div class="v-how">
-      <div class="ring" id="vRing" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg></div>
+      <button type="button" class="ring" id="vRing" aria-label="もう一度話す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg></button>
+      <svg class="kbd" id="vKbd" viewBox="0 0 96 66" aria-hidden="true" hidden>
+        <rect x="1" y="1" width="94" height="64" rx="8" class="k0"/>
+        <g class="k1"><rect x="7" y="7" width="17" height="9" rx="2"/><rect x="28" y="7" width="17" height="9" rx="2"/><rect x="49" y="7" width="17" height="9" rx="2"/><rect x="70" y="7" width="19" height="9" rx="2"/><rect x="7" y="20" width="17" height="9" rx="2"/><rect x="28" y="20" width="17" height="9" rx="2"/><rect x="49" y="20" width="17" height="9" rx="2"/><rect x="70" y="20" width="19" height="9" rx="2"/><rect x="7" y="33" width="17" height="9" rx="2"/><rect x="28" y="33" width="17" height="9" rx="2"/><rect x="49" y="33" width="17" height="9" rx="2"/><rect x="70" y="33" width="19" height="9" rx="2"/></g>
+        <circle cx="80" cy="54" r="9.5" class="k2"/>
+        <g class="k3"><rect x="78" y="48" width="4" height="7" rx="2"/><path d="M76 53a4 4 0 0 0 8 0M80 57v3"/></g>
+      </svg>
       <p id="vHow"></p>
     </div>
     <input class="field" id="vInput" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="聞き取った言葉">
     <div class="v-heard" id="vHeard" aria-live="polite"></div>
+    <p class="v-help" id="vHelp" hidden>マイクの絵がないとき：iPhoneの「設定」→「一般」→「キーボード」→「音声入力」をオンにします。オンでも出ないときは、キーボードの地球のマークを押して、iPhoneのふつうのキーボードに切り替えてください。</p>
     <div class="btns">
       <button type="button" class="btn" id="vCancel">やめる</button>
       <button type="button" class="btn" id="vRetry" hidden>もう一度</button>
@@ -357,7 +371,7 @@
 <script>
 (() => {
   'use strict';
-  const VERSION = '1.0.0'; // sw.js の VERSION と合わせる
+  const VERSION = '1.0.1'; // sw.js の VERSION と合わせる
   const CAP = 24;          // 茶色は1ケース24個
   const MAX = 9999;
   const KEY_STATE = 'chairoDentaku.state';
@@ -404,12 +418,19 @@
   }
   const squash = s => s.replace(/\s/g, '');
 
+  // 「さくら保育園20個さくら保育園20個」のような重なりを1つにする（「2020」など数だけのものはさわらない）
+  function dedupe(s) {
+    const m = s.match(/^(.+?)\s*(?:\1\s*)+$/);
+    return m && /[^0-9〇零一二三四五六七八九十百千\s]/.test(m[1]) && squash(m[1]).length >= 3 ? m[1].trim() : s;
+  }
+
   // 聞き取った文から、園の名前と数を取り出す。
   // 迷うとき（数が2つ聞こえたなど）は当てずっぽうで決めず、err を返す。
   function parseVoice(raw, known) {
     let s = String(raw || '').normalize('NFKC');
     s = s.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/[、。,.:・!?「」]/g, ' ').replace(/\s+/g, ' ').trim();
     for (let i = 0; i < 3; i++) s = s.replace(RE_FILLER, '').replace(RE_TAILWORD, '');
+    s = dedupe(s);
     if (!s) return { n: null, name: '', err: 'none' };
 
     let head = '', caseTxt, half, pieceTxt, unit;
@@ -426,7 +447,7 @@
 
     let name = head;
     for (let i = 0; i < 3; i++) name = name.replace(RE_SIGN, '').replace(RE_COLOR, '').trim();
-    name = name.replace(/(園|所)\s*(?:は|に|へ|で|の|が|を)$/, '$1');
+    name = dedupe(name.replace(/(園|所)\s*(?:は|に|へ|で|の|が|を)$/, '$1'));
     const hit = (known || []).find(k => squash(k) === squash(name) || new RegExp(`^${squash(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:は|に|へ|で|の|が|を)$`).test(squash(name)));
     if (hit) name = hit;
     name = name.slice(0, 30);
@@ -767,6 +788,7 @@
   //         そのため使わず、iPhoneのキーボードについているマイクで話してもらう。
   // その他：ボタンですぐ聞き取り、返事がないときは時間で切り上げて、同じキーボードの方法に切り替える。
   const isIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const isPC = () => !isIPhone() && !/Android|Mobile/.test(navigator.userAgent);
   const Recognizer = () => (isIPhone() ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
   const WAIT_FIRST = 9000, WAIT_MORE = 2500;
   const V_ERR = {
@@ -780,6 +802,7 @@
 
   function showHeard(final, note) {
     const box = $('#vHeard'), ok = $('#vOk'), text = vInput.value.trim();
+    vSeen = vInput.value;
     const p = text ? parseVoice(text, names) : null;
     vResult = p && !p.err ? p : null;
     box.textContent = ''; box.className = 'v-heard';
@@ -797,12 +820,18 @@
   }
   function voiceMode(live) {
     $('#vRing').classList.toggle('live', live);
-    $('#vHow').textContent = live ? '聞いています。話してください' : 'キーボードのマイクを押して話してください';
+    const phone = isIPhone();
+    $('#vRing').hidden = phone;
+    $('#vKbd').toggleAttribute('hidden', !phone);
+    $('#vHow').textContent = live ? '聞いています。話してください'
+      : phone ? 'キーボードのいちばん下にあるマイクを押して、話してください'
+      : isPC() ? 'パソコンでは、下の欄に文字で入れるか、テンキーを使ってください' : 'キーボードのマイクを押して話してください';
     vInput.placeholder = live ? '' : 'ここをタップ';
     $('#vRetry').hidden = live || !Recognizer();
   }
   function openVoice() {
     vInput.value = '';
+    $('#vHelp').hidden = true;
     showHeard(false);
     $('#dlgVoice').showModal();
     if (Recognizer()) startListening();
@@ -824,7 +853,8 @@
       if (vInput.value.trim()) { showHeard(true); if (vResult) { $('#vHow').textContent = '合っていれば下のボタンを押してください'; buzz(25); } return; }
       const why = err === 'not-allowed' || err === 'service-not-allowed' ? 'マイクが「許可」になっていません。'
         : err === 'network' ? '電波がないため、ボタンからは聞き取れません。' : '声が聞き取れませんでした。';
-      showHeard(false, `${why}上の欄をタップして、キーボードのマイクで話すこともできます`);
+      if (isPC()) showHeard(false, err === 'not-allowed' || err === 'service-not-allowed' ? 'この画面ではマイクが使えません。声の入力は、スマホで開いて使ってください' : `${why}声の入力は、スマホで使ってください`);
+      else showHeard(false, `${why}上の欄をタップして、キーボードのマイクで話すこともできます`);
     };
     const wait = ms => { clearTimeout(timer); timer = setTimeout(finish, ms); };
     try {
@@ -848,6 +878,16 @@
     const r = rec; rec = null;
     try { r.abort(); } catch (_) { /* もう止まっている */ }
   }
+  // スマホによっては、声で入った文字の合図が届かないことがあるので、欄の中を自分でも見に行く
+  let vSeen = '', vTicks = 0;
+  setInterval(() => {
+    if (!$('#dlgVoice').open || rec) { vTicks = 0; return; }
+    if (vInput.value !== vSeen) { vSeen = vInput.value; showHeard(false); }
+    vTicks = vInput.value.trim() ? 0 : vTicks + 1;
+    $('#vHelp').hidden = !(isIPhone() && vTicks >= 20); // 8秒たっても何も入らないとき
+  }, 400);
+  $('#vRing').addEventListener('click', () => { if (rec) return; if (Recognizer()) startListening(); else vInput.focus(); });
+  $('#vKbd').addEventListener('click', () => vInput.focus());
   vInput.addEventListener('input', () => { if (rec) { stopListening(); voiceMode(false); } showHeard(false); });
   vInput.addEventListener('focus', () => { if (rec) { stopListening(); voiceMode(false); } });
   vInput.addEventListener('blur', () => { if ($('#dlgVoice').open && vInput.value.trim() && !rec) showHeard(true); });
@@ -887,7 +927,7 @@
   $('#btnHelp').addEventListener('click', () => {
     const lines = Recognizer()
       ? ['「声」を押して「さくら保育園 20個」のように話します。', '聞き取った数が出るので、合っていればボタンを押します。', 'うまくいかないときは、上の欄をタップして、キーボードのマイクで話してください。']
-      : ['「声」を押すとキーボードが出ます。キーボードの右下のマイクを押して「さくら保育園 20個」のように話します。', '聞き取った数が出るので、合っていればボタンを押します。', 'マイクが出ないときは、iPhoneの「設定」→「一般」→「キーボード」→「音声入力」をオンにします。'];
+      : ['「声」を押すとキーボードが出ます。キーボードのいちばん下にあるマイクを押して「さくら保育園 20個」のように話します。', '聞き取った数が出るので、合っていればボタンを押します。', 'マイクが出ないときは、iPhoneの「設定」→「一般」→「キーボード」→「音声入力」をオンにします。オンでも出ないときは、キーボードの地球のマークを押して、iPhoneのふつうのキーボードに切り替えます。'];
     const ul = $('#hVoice');
     ul.textContent = '';
     lines.forEach(t => ul.append(el('li', '', t)));

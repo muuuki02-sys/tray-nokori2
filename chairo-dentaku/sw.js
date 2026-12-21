@@ -4,7 +4,7 @@
 // 同じアドレス（github.io）にある他のアプリが、保存場所（Cache Storage）を
 // まとめて消してしまうことがあるため、予備をもう1か所（IndexedDB）にも保存する。
 // こうすると他のアプリに影響されず、電波がなくても開ける。
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const PREFIX = 'chairo-dentaku-';
 const CACHE = PREFIX + VERSION;
 const DB_NAME = 'chairo-dentaku-offline';
