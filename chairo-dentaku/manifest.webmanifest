@@ -1,0 +1,20 @@
+{
+  "name": "茶トレイ電卓",
+  "short_name": "茶トレイ電卓",
+  "description": "茶色のトレイ専用の電卓。総数から配達した数を引いていき、過不足を確かめます。足して総数になるかの確認もできます。",
+  "lang": "ja",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5efe7",
+  "theme_color": "#4a2c12",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

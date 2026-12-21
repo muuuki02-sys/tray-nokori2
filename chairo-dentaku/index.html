@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4a2c12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="茶トレイ電卓">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="茶色のトレイ専用の電卓。総数（何ケース何個）から配達した数を引いていき、過不足がないか確かめます。足して総数になるかの確認もできます。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>茶トレイ電卓</title>
+<style>
+  :root {
+    --bg: #f5efe7; --surface: #ffffff; --surface-2: #e9dfd2; --ink: #1d1712; --muted: #6a5d50; --line: #ddd0bf;
+    --brown: #7f4a1c; --brown-ink: #ffffff; --brown-shadow: #4f2c0e; --brown-soft: #fbf1e4; --brown-line: #dcbf9d; --brown-text: #7a4517;
+    --bar: #4a2c12; --bar-ink: #f8eee2;
+    --ok: #146c37; --ok-soft: #e0f3e7; --ok-line: #9fd2b3;
+    --bad: #b42318; --bad-soft: #fdeceb; --bad-line: #f0b4ae;
+    --warn: #7a4b00; --warn-soft: #fff3d3; --warn-line: #ecd08a;
+    --key: #ffffff; --key-shadow: #cfc0ac;
+    --mic: #1d4ed8; --mic-shadow: #13308a;
+    --radius: 14px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14110e; --surface: #1f1a16; --surface-2: #2c2620; --ink: #f5f0ea; --muted: #b3a698; --line: #3a322a;
+      --brown: #a9672f; --brown-ink: #ffffff; --brown-shadow: #4f2c0e; --brown-soft: #2a1e13; --brown-line: #5f432a; --brown-text: #eab57f;
+      --bar: #0e0b08; --bar-ink: #f5e9da;
+      --ok: #6fdc98; --ok-soft: #12291b; --ok-line: #2b5a3d;
+      --bad: #ff8a7f; --bad-soft: #2f1513; --bad-line: #6d2f2a;
+      --warn: #f3d083; --warn-soft: #2e2510; --warn-line: #5f4c1b;
+      --key: #2a241e; --key-shadow: #0a0806;
+      --mic: #2f5fe0; --mic-shadow: #0d1f57;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  body {
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+    font-variant-numeric: tabular-nums;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  input { user-select: text; -webkit-user-select: text; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--mic); outline-offset: 2px; }
+  svg { display: block; }
+
+  .app {
+    height: 100vh; height: 100dvh; max-width: 1000px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: clamp(5px, 1vh, 8px);
+    padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  /* ---------- 上の切り替え ---------- */
+  .bar { background: var(--bar); padding-top: env(safe-area-inset-top); }
+  .bar-in { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 44px; gap: 6px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); }
+  .page { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .page .app { flex: 1; min-height: 0; height: auto; width: 100%; padding-top: clamp(5px, 1vh, 8px); }
+  .tab { border: 2px solid transparent; border-radius: 11px; background: rgba(255,255,255,.12); color: var(--bar-ink); font-size: 16px; font-weight: 800; padding: 0 4px; min-height: 44px; white-space: nowrap; }
+  .tab[aria-pressed="true"] { background: #f8eee2; color: #4a2c12; }
+  .help { border: none; border-radius: 11px; background: rgba(255,255,255,.12); color: var(--bar-ink); font-size: 20px; font-weight: 800; }
+
+  .notice { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 12px; padding: 6px 6px 6px 12px; font-size: 14px; font-weight: 700; line-height: 1.4; display: flex; gap: 6px; align-items: center; }
+  .notice span { flex: 1; min-width: 0; }
+  .notice button { flex: 0 0 auto; border: 1px solid var(--warn-line); background: var(--surface); color: var(--ink); border-radius: 10px; font-size: 14px; font-weight: 800; padding: 0 10px; min-height: 40px; }
+
+  /* ---------- 総数 ---------- */
+  .total { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 12px; padding: 4px 6px 4px 12px; min-height: 44px; }
+  .total .lab { font-size: 13px; font-weight: 700; color: var(--muted); flex: 0 0 auto; }
+  .total .val { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total .val small { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .total .edit { flex: 0 0 auto; font-size: 14px; font-weight: 800; background: var(--surface-2); border-radius: 9px; padding: 6px 12px; }
+  .total.on { border-color: var(--brown); box-shadow: inset 0 0 0 1px var(--brown); }
+
+  /* ---------- 答え ---------- */
+  .result { display: flex; align-items: center; gap: 8px; background: var(--brown-soft); border: 2px solid var(--brown-line); border-radius: var(--radius); padding: clamp(4px, 1vh, 10px) 12px; }
+  .result .main { flex: 1; min-width: 0; }
+  .result .lab { font-size: 14px; font-weight: 800; color: var(--brown-text); }
+  .result .num { font-size: clamp(27px, 5.6vh, 44px); font-weight: 800; line-height: 1.12; white-space: nowrap; }
+  .result .num .u { font-size: .55em; margin: 0 .12em 0 .08em; }
+  .result .num.msg { font-size: clamp(19px, 3.4vh, 25px); white-space: normal; line-height: 1.3; }
+  .result .sub { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+  .result .sub b { color: var(--ink); font-size: 17px; }
+  .result.ok { background: var(--ok-soft); border-color: var(--ok-line); }
+  .result.ok .lab, .result.ok .num { color: var(--ok); }
+  .result.bad { background: var(--bad-soft); border-color: var(--bad-line); }
+  .result.bad .lab, .result.bad .num { color: var(--bad); }
+  .check { flex: 0 0 auto; align-self: stretch; min-height: 52px; border: none; border-radius: 12px; background: var(--bar); color: var(--bar-ink); font-size: 15px; font-weight: 800; line-height: 1.3; padding: 6px 12px; }
+
+  /* ---------- 記録 ---------- */
+  .list { flex: 1 1 0; min-height: 44px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  .empty { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px 12px; font-size: 14px; font-weight: 700; color: var(--muted); line-height: 1.5; }
+  .row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(98px, auto); gap: 6px; align-items: center; width: 100%; min-height: 44px; padding: 3px 10px 3px 6px; border: none; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+  .row .i { font-size: 13px; font-weight: 700; color: var(--muted); text-align: right; }
+  .row .nm { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .nm.none { color: var(--muted); font-weight: 600; }
+  .row .q { font-size: 19px; font-weight: 800; color: var(--brown-text); white-space: nowrap; }
+  .row .a { text-align: right; font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+  .row .a small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .row .a.minus { color: var(--bad); }
+  .row.on { background: var(--brown-soft); box-shadow: inset 4px 0 0 var(--brown); }
+
+  .notice:not([hidden]) ~ .list { min-height: 0; border-width: 0; }
+  @media (orientation: portrait) and (max-height: 600px) {
+    .result { padding-top: 3px; padding-bottom: 3px; }
+    .result .num { font-size: 25px; }
+    .result .sub { font-size: 13px; }
+    .result .sub b { font-size: 15px; }
+    .total, .tab { min-height: 40px; }
+    .notice { font-size: 13px; padding: 3px 4px 3px 10px; }
+    .notice button { font-size: 13px; padding: 0 8px; }
+  }
+
+  /* ---------- 入力 ---------- */
+  .pad { display: flex; flex-direction: column; gap: clamp(5px, 1vh, 8px); }
+  .entry { display: flex; align-items: center; gap: 8px; min-height: clamp(46px, 7.4vh, 58px); background: var(--surface); border: 3px solid var(--brown); border-radius: 12px; padding: 2px 10px; }
+  .entry .who { flex: 0 1 auto; max-width: 45%; font-size: 14px; font-weight: 800; color: var(--brown-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry .typed { flex: 1; min-width: 0; text-align: right; font-size: clamp(22px, 3.8vh, 30px); font-weight: 800; white-space: nowrap; line-height: 1.1; }
+  .entry .typed .u { font-size: .6em; margin: 0 .1em; }
+  .entry .typed .ph { font-size: 16px; color: var(--muted); font-weight: 700; }
+  .entry .eq { display: block; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.2; }
+  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(44px, 7.6vh, 64px); gap: clamp(6px, 1vh, 8px); }
+  .key { border: none; border-radius: 12px; background: var(--key); font-size: clamp(24px, 4.2vh, 34px); font-weight: 800; box-shadow: 0 3px 0 var(--key-shadow); padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; line-height: 1.1; }
+  .key:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-shadow); filter: brightness(.92); }
+  .key.fn { background: var(--surface-2); font-size: 16px; }
+  .key.del { color: var(--bad); }
+  .key.ac { color: var(--bad); font-size: clamp(20px, 3.4vh, 27px); }
+  .key.mic { background: var(--mic); color: #fff; box-shadow: 0 3px 0 var(--mic-shadow); font-size: 18px; }
+  .key.mic svg { width: 24px; height: 24px; }
+  .go-row { display: flex; gap: 8px; }
+  .go { flex: 1; border: none; border-radius: 13px; background: var(--brown); color: var(--brown-ink); box-shadow: 0 3px 0 var(--brown-shadow); font-size: clamp(20px, 3.4vh, 26px); font-weight: 800; min-height: clamp(50px, 8vh, 64px); margin-bottom: 3px; }
+  .go:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brown-shadow); }
+  .side { flex: 0 0 auto; border: 2px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 16px; font-weight: 800; padding: 0 14px; margin-bottom: 3px; }
+  .side.red { color: var(--bad); border-color: var(--bad-line); }
+
+  /* 横向き・低い画面は左右に並べる */
+  .left { display: contents; }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .page .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
+    .left { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+    .left .result .num { font-size: 26px; }
+    .pad { justify-content: space-between; gap: 5px; min-height: 0; }
+    .tab, .help { min-height: 38px; }
+    .entry { min-height: 40px; }
+    .keys { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+    .key { min-height: 0; font-size: 22px; }
+    .go { min-height: 44px; font-size: 19px; }
+  }
+
+  /* ---------- ダイアログ ---------- */
+  dialog { border: none; padding: 0; border-radius: 18px; width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow-y: auto; background: var(--surface); color: var(--ink); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  /* 文字を打つ画面は、下から出るキーボードに隠れないよう上に置く */
+  dialog.top { margin: max(10px, env(safe-area-inset-top)) auto auto; }
+  .dlg { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .dlg h2 { margin: 0; font-size: 19px; font-weight: 800; }
+  .dlg p, .dlg li { margin: 0; font-size: 15px; line-height: 1.6; }
+  .dlg ol, .dlg ul { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; }
+  .dlg h3 { margin: 4px 0 0; font-size: 16px; font-weight: 800; color: var(--brown-text); }
+  .btns { display: flex; gap: 8px; }
+  .btns.col { flex-direction: column; }
+  .btn { flex: 1; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 17px; font-weight: 800; min-height: 50px; padding: 6px 10px; line-height: 1.3; }
+  .btn small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .btn.primary { background: var(--brown); border-color: var(--brown); color: var(--brown-ink); flex: 2; }
+  .btn.primary[aria-disabled="true"] { background: var(--surface-2); border-color: var(--surface-2); color: var(--muted); }
+  .btn.red { color: var(--bad); border-color: var(--bad-line); }
+  .field { width: 100%; border: 3px solid var(--mic); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 20px; font-weight: 700; padding: 9px 12px; }
+  .field::placeholder { color: var(--muted); font-weight: 600; opacity: .75; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 34vh; overflow-y: auto; }
+  .chip { border: 2px solid var(--brown-line); background: var(--brown-soft); border-radius: 999px; font-size: 16px; font-weight: 700; padding: 0 14px; min-height: 44px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-how { display: flex; align-items: center; gap: 10px; }
+  .ring { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: var(--mic); color: #fff; display: flex; align-items: center; justify-content: center; position: relative; }
+  .ring svg { width: 26px; height: 26px; }
+  .ring.live::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid var(--mic); animation: pulse 1.2s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ring.live::after { animation: none; } }
+  .v-how p { font-weight: 700; font-size: 16px; line-height: 1.45; }
+  .v-heard { min-height: 28px; font-size: 16px; font-weight: 700; line-height: 1.45; }
+  .v-heard.bad { color: var(--bad); }
+  .v-heard b { font-size: 22px; font-weight: 800; color: var(--brown-text); }
+  .verdict { border-radius: 14px; padding: 14px; text-align: center; border: 2px solid; }
+  .verdict .t { font-size: 25px; font-weight: 800; line-height: 1.35; }
+  .verdict .s { font-size: 16px; font-weight: 700; }
+  .verdict.ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
+  .verdict.warn { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+  .verdict.bad { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad); }
+  .sum { width: 100%; border-collapse: collapse; font-size: 16px; }
+  .sum th { text-align: left; font-weight: 700; color: var(--muted); padding: 7px 0; font-size: 14px; }
+  .sum td { text-align: right; font-weight: 800; padding: 7px 0; }
+  .sum td small { color: var(--muted); font-weight: 700; }
+  .sum tr + tr { border-top: 1px solid var(--line); }
+
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 60px); z-index: 10; width: max-content; max-width: calc(100vw - 24px); background: #1d1712; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 8px 8px 8px 14px; font-size: 15px; font-weight: 700; line-height: 1.45; display: flex; align-items: center; gap: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: none; }
+  .toast span { padding: 3px 6px 3px 0; }
+  .toast button { pointer-events: auto; flex: 0 0 auto; border: none; border-radius: 9px; background: #f8eee2; color: #4a2c12; font-size: 15px; font-weight: 800; min-height: 40px; padding: 0 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar">
+    <div class="bar-in">
+      <button type="button" class="tab" id="tabSub" aria-pressed="true">引いていく</button>
+      <button type="button" class="tab" id="tabAdd" aria-pressed="false">足して確認</button>
+      <button type="button" class="help" id="btnHelp" aria-label="使い方">？</button>
+    </div>
+  </header>
+  <main class="app">
+    <div class="left">
+      <div class="notice" id="notice" hidden>
+        <span id="noticeText"></span>
+        <button type="button" id="noticeNew">新しい日にする</button>
+        <button type="button" id="noticeKeep">続ける</button>
+      </div>
+      <button type="button" class="total" id="total">
+        <span class="lab">紙の総数</span>
+        <span class="val" id="totalVal"></span>
+        <span class="edit" id="totalEdit">直す</span>
+      </button>
+      <section class="result" id="result" aria-live="polite">
+        <div class="main">
+          <div class="lab" id="resLab"></div>
+          <div class="num" id="resNum"></div>
+          <div class="sub" id="resSub"></div>
+        </div>
+        <button type="button" class="check" id="btnCheck">最後の<br>確認</button>
+      </section>
+      <div class="list" id="list"></div>
+    </div>
+    <section class="pad" aria-label="数を入れるところ">
+      <div class="entry" id="entry">
+        <span class="who" id="who"></span>
+        <span class="typed" id="typed"></span>
+      </div>
+      <div class="keys" id="keys">
+        <button type="button" class="key" data-k="7">7</button>
+        <button type="button" class="key" data-k="8">8</button>
+        <button type="button" class="key" data-k="9">9</button>
+        <button type="button" class="key del" data-k="C" aria-label="入力中の数を消す">C</button>
+        <button type="button" class="key" data-k="4">4</button>
+        <button type="button" class="key" data-k="5">5</button>
+        <button type="button" class="key" data-k="6">6</button>
+        <button type="button" class="key ac" data-k="AC" aria-label="全部消す">AC</button>
+        <button type="button" class="key" data-k="1">1</button>
+        <button type="button" class="key" data-k="2">2</button>
+        <button type="button" class="key" data-k="3">3</button>
+        <button type="button" class="key fn" data-k="case">ケース</button>
+        <button type="button" class="key" data-k="0">0</button>
+        <button type="button" class="key fn" data-k="name">園の<br>名前</button>
+        <button type="button" class="key fn" data-k="undo">1つ<br>戻す</button>
+        <button type="button" class="key mic" data-k="voice" aria-label="声で入れる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg>声
+        </button>
+      </div>
+      <div class="go-row">
+        <button type="button" class="side" id="btnCancel" hidden>やめる</button>
+        <button type="button" class="side red" id="btnDelete" hidden>消す</button>
+        <button type="button" class="go" id="btnGo">引く</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn" hidden></button></div>
+
+<!-- 声で入れる -->
+<dialog id="dlgVoice" class="top" aria-labelledby="vHow">
+  <div class="dlg">
+    <div class="v-how">
+      <div class="ring" id="vRing" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21m-3.5 0h7"/></svg></div>
+      <p id="vHow"></p>
+    </div>
+    <input class="field" id="vInput" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="聞き取った言葉">
+    <div class="v-heard" id="vHeard" aria-live="polite"></div>
+    <div class="btns">
+      <button type="button" class="btn" id="vCancel">やめる</button>
+      <button type="button" class="btn" id="vRetry" hidden>もう一度</button>
+      <button type="button" class="btn primary" id="vOk" aria-disabled="true">入れる</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 園の名前 -->
+<dialog id="dlgName" class="top" aria-labelledby="nTitle">
+  <div class="dlg">
+    <h2 id="nTitle">園の名前</h2>
+    <input class="field" id="nInput" type="text" lang="ja" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="さくら保育園" aria-labelledby="nTitle">
+    <div class="chips" id="nChips"></div>
+    <div class="btns">
+      <button type="button" class="btn" id="nCancel">やめる</button>
+      <button type="button" class="btn primary" id="nOk">決める</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 全部消す -->
+<dialog id="dlgClear" aria-labelledby="cTitle">
+  <div class="dlg">
+    <h2 id="cTitle">どこまで消しますか？</h2>
+    <div class="btns col">
+      <button type="button" class="btn red" id="cList"></button>
+      <button type="button" class="btn red" id="cAll">全部消して、新しい日にする<small>総数と、両方の記録を消します</small></button>
+      <button type="button" class="btn" id="cCancel">やめる</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 最後の確認 -->
+<dialog id="dlgCheck" aria-labelledby="kTitle">
+  <div class="dlg">
+    <h2 id="kTitle">最後の確認</h2>
+    <div class="verdict" id="kVerdict"><div class="t" id="kText"></div><div class="s" id="kSub"></div></div>
+    <table class="sum"><tbody id="kRows"></tbody></table>
+    <p id="kHint"></p>
+    <div class="btns"><button type="button" class="btn" id="kClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<!-- 使い方 -->
+<dialog id="dlgHelp" aria-labelledby="hTitle">
+  <div class="dlg">
+    <h2 id="hTitle">使い方</h2>
+    <p>茶色のトレイ専用の電卓です。1ケースは24個で計算します。</p>
+    <h3>引いていく（配達のとき）</h3>
+    <ol>
+      <li>紙の総数を入れます。8ケース8個なら <b>8 → ケース → 8</b> と押して「総数にする」。</li>
+      <li>配達した数を入れて「引く」を押します。残りが出ます。</li>
+      <li>全部配り終わったら「最後の確認」を押します。</li>
+    </ol>
+    <h3>足して確認（朝の確認）</h3>
+    <p>園ごとの数を入れて「足す」を押します。紙の総数と同じになるかがわかります。</p>
+    <h3>声で入れる</h3>
+    <ul id="hVoice"></ul>
+    <h3>まちがえたとき</h3>
+    <ul>
+      <li><b>C</b> は入力中の数を消します。</li>
+      <li><b>1つ戻す</b> は、最後に押したことを取り消します。</li>
+      <li>記録をタップすると、数や名前を直したり、消したりできます。</li>
+      <li><b>AC</b> は記録をまとめて消します。新しい日にするときも使います。</li>
+    </ul>
+    <h3>ホーム画面に置く</h3>
+    <p id="hHome"></p>
+    <p>入れた数はこのスマホの中だけに残ります。電波がなくても使えます。</p>
+    <p id="hVer"></p>
+    <div class="btns"><button type="button" class="btn" id="hClose">閉じる</button></div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const VERSION = '1.0.0'; // sw.js の VERSION と合わせる
+  const CAP = 24;          // 茶色は1ケース24個
+  const MAX = 9999;
+  const KEY_STATE = 'chairoDentaku.state';
+  const KEY_NAMES = 'chairoDentaku.names';
+  const $ = s => document.querySelector(s);
+
+  // ===== 声の聞き取り（計算だけの部分。ここから VOICE-END までは画面にさわらない） =====
+  // VOICE-START
+  const DIGIT = '[0-9〇零一二三四五六七八九十百千]+';
+  const K_ONE = '(?:いち|いっ|に|さん|よん|し|ご|ろく|ろっ|なな|しち|はち|はっ|きゅう|く)';
+  const K_TEN = '(?:(?:に|さん|よん|し|ご|ろく|なな|しち|はち|きゅう|く)?(?:じゅう|じゅっ|じっ))';
+  const K_HUN = '(?:(?:に|さん|よん|ご|ろっ|ろく|なな|はっ|はち|きゅう)?(?:ひゃく|びゃく|ぴゃく|ひゃっ|びゃっ|ぴゃっ))';
+  const K_THO = '(?:(?:いっ|に|さん|よん|ご|ろく|なな|はっ|はち|きゅう)?(?:せん|ぜん))';
+  const KANA = `(?:${K_THO}${K_HUN}?${K_TEN}?${K_ONE}?|${K_HUN}${K_TEN}?${K_ONE}?|${K_TEN}${K_ONE}?|${K_ONE})`;
+  const NUM = `(?:${DIGIT}|${KANA})`;
+  const U_CASE = '(?:ケース|けーす|ケイス|けいす|箱|はこ)';
+  const U_PIECE = '(?:個|こ|コ|子|戸|湖|固|枚|食|つ)';
+  const Q_CASE = `(${NUM})\\s*${U_CASE}\\s*(半)?\\s*(?:と|プラス|足す|\\+)?\\s*`;
+  const RE_TAIL = new RegExp(`^(.*?)(?:${Q_CASE})?(?:(${NUM})\\s*(${U_PIECE})?)?$`);
+  const RE_HEAD = new RegExp(`^(?:${Q_CASE})?(?:(${NUM})\\s*(${U_PIECE}))?\\s*(\\D+(?:園|所))$`);
+  const RE_ONE = new RegExp(`^${K_ONE}$`);
+  const RE_FILLER = /^(?:えーっと|えーと|えっと|えーっとね|ええと|えー|あのー|あの|じゃあ|はい|次は|つぎは)\s*/;
+  const RE_TAILWORD = /\s*(?:を|で|は|の)?\s*(?:引いて|ひいて|引く|ひく|引きます|足して|足す|たす|足します|入れて|入れる|配達|まで|です|でした|お願いします|おねがいします)\s*(?:ください|下さい|ね)?\s*$/;
+  const RE_COLOR = /\s*(?:茶色|ちゃいろ|チャイロ|茶トレイ|茶)(?:の|が|は|を)?\s*(?:トレイ|トレー)?(?:が|は|を)?\s*$/;
+  const RE_SIGN = /\s*(?:マイナス|プラス|引く|ひく|足す|たす|総数は?|合計は?|全部で|\+|-|−)\s*$/;
+
+  const D = { '〇': 0, '零': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+  for (let i = 0; i <= 9; i++) D[String(i)] = i;
+  const U = { '十': 10, '百': 100, '千': 1000 };
+  const KANA_KANJI = [[/いち|いっ/g, '一'], [/さん/g, '三'], [/よん/g, '四'], [/ろく|ろっ/g, '六'], [/なな|しち/g, '七'], [/はち|はっ/g, '八'], [/きゅう/g, '九'],
+    [/じゅう|じゅっ|じっ/g, '十'], [/[ひびぴ]ゃ[くっ]/g, '百'], [/せん|ぜん/g, '千'], [/に/g, '二'], [/し/g, '四'], [/ご/g, '五'], [/く/g, '九']];
+
+  // 「二百五十」「250」「2百50」「にひゃくごじゅう」を数にする
+  function toNumber(text) {
+    let s = text;
+    if (/[ぁ-ん]/.test(s)) KANA_KANJI.forEach(([re, k]) => { s = s.replace(re, k); });
+    const cs = Array.from(s);
+    if (!cs.some(c => c in U)) return Number(cs.map(c => D[c]).join(''));
+    let total = 0, digits = '';
+    cs.forEach(c => {
+      if (c in U) { total += (digits ? Number(digits) : 1) * U[c]; digits = ''; } else digits += D[c];
+    });
+    return total + (digits ? Number(digits) : 0);
+  }
+  const squash = s => s.replace(/\s/g, '');
+
+  // 聞き取った文から、園の名前と数を取り出す。
+  // 迷うとき（数が2つ聞こえたなど）は当てずっぽうで決めず、err を返す。
+  function parseVoice(raw, known) {
+    let s = String(raw || '').normalize('NFKC');
+    s = s.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/[、。,.:・!?「」]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (let i = 0; i < 3; i++) s = s.replace(RE_FILLER, '').replace(RE_TAILWORD, '');
+    if (!s) return { n: null, name: '', err: 'none' };
+
+    let head = '', caseTxt, half, pieceTxt, unit;
+    const m = s.match(RE_TAIL);
+    if (m) {
+      [, head, caseTxt, half, pieceTxt, unit] = m;
+      // 「さくらに」の「に」などを数とまちがえない
+      if (pieceTxt && !caseTxt && !unit && RE_ONE.test(pieceTxt) && squash(head)) { head = s; pieceTxt = undefined; }
+    }
+    if (caseTxt == null && pieceTxt == null) {
+      const h = s.match(RE_HEAD); // 「20個 さくら保育園」の順
+      if (h && (h[1] != null || h[3] != null)) { [, caseTxt, half, pieceTxt, unit, head] = h; } else head = s;
+    }
+
+    let name = head;
+    for (let i = 0; i < 3; i++) name = name.replace(RE_SIGN, '').replace(RE_COLOR, '').trim();
+    name = name.replace(/(園|所)\s*(?:は|に|へ|で|の|が|を)$/, '$1');
+    const hit = (known || []).find(k => squash(k) === squash(name) || new RegExp(`^${squash(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:は|に|へ|で|の|が|を)$`).test(squash(name)));
+    if (hit) name = hit;
+    name = name.slice(0, 30);
+
+    if (caseTxt == null && pieceTxt == null) return { n: null, name, err: 'none' };
+    // 名前の中に別の数がまじっている（「第2」や「2歳児」は名前として認める）
+    if (!hit && (/\d/.test(name.replace(/第\d+|\d+(?:歳|才|組|号)/g, '')) || /個|ケース/.test(name))) return { n: null, name: '', err: 'many' };
+    const n = (caseTxt != null ? toNumber(caseTxt) * CAP + (half ? CAP / 2 : 0) : 0) + (pieceTxt != null ? toNumber(pieceTxt) : 0);
+    if (!n) return { n: null, name, err: 'zero' };
+    if (n > MAX) return { n: null, name, err: 'big' };
+    return { n, name, err: null };
+  }
+
+  // スマホによっては同じ言葉が何度も届くので、重なりを取ってつなぐ
+  function mergeHeard(parts) {
+    let out = '';
+    parts.map(p => String(p || '').trim()).filter(Boolean).forEach(p => {
+      if (!out || squash(p).startsWith(squash(out))) out = p;
+      else if (!squash(out).endsWith(squash(p))) out += ' ' + p;
+    });
+    return out;
+  }
+  // VOICE-END
+
+  // ---------- 保存 ----------
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const okN = n => Number.isInteger(n) && n > 0 && n <= MAX;
+  const cleanRows = a => (Array.isArray(a) ? a : []).filter(r => r && okN(r.n)).map(r => ({ id: Number(r.id) || 0, name: String(r.name || '').slice(0, 30), n: r.n }));
+  const raw = load(KEY_STATE, {}) || {};
+  const S = {
+    mode: raw.mode === 'add' ? 'add' : 'sub',
+    total: okN(raw.total) ? raw.total : null,
+    sub: cleanRows(raw.sub), add: cleanRows(raw.add),
+    date: typeof raw.date === 'string' ? raw.date : null,
+    hist: Array.isArray(raw.hist) ? raw.hist.slice(-30) : []
+  };
+  let nextId = 1;
+  ['sub', 'add'].forEach(k => S[k].forEach(r => { r.id = nextId++; }));
+  let names = (Array.isArray(load(KEY_NAMES, [])) ? load(KEY_NAMES, []) : []).filter(n => typeof n === 'string' && n).slice(0, 40);
+  let saveWarned = false;
+  function save() {
+    const ok = store(KEY_STATE, S);
+    if (!ok && !saveWarned) { saveWarned = true; toast('このスマホでは記録を残せません。閉じると消えます'); }
+  }
+  function rememberName(n) {
+    if (!n) return;
+    names = [n, ...names.filter(x => x !== n)].slice(0, 40);
+    store(KEY_NAMES, names);
+  }
+
+  // ---------- 計算 ----------
+  const sum = list => list.reduce((a, r) => a + r.n, 0);
+  const caseText = n => { const c = Math.floor(n / CAP), p = n % CAP; return c && p ? `${c}ケース ${p}個` : c ? `${c}ケース` : `${p}個`; };
+  const bothText = n => (n >= CAP ? `${caseText(n)}（${n}個）` : `${n}個`);
+
+  // ---------- いま入れている数 ----------
+  // target: 'total'＝総数 / 'new'＝新しい記録 / 数字＝直している記録の番号
+  let target = 'new', cases = null, pieces = '', pendingName = '';
+  const typing = () => cases != null || pieces !== '';
+  const entryValue = () => (cases != null ? cases * CAP : 0) + (pieces ? Number(pieces) : 0);
+  const clearEntry = () => { cases = null; pieces = ''; };
+  const defaultTarget = () => (S.mode === 'sub' && S.total == null ? 'total' : 'new');
+  const rowOf = id => S[S.mode].find(r => r.id === id);
+
+  // ---------- 1つ戻す ----------
+  const copyRows = a => a.map(r => ({ ...r }));
+  function remember(kind, label) {
+    const before = kind === 'all' ? { total: S.total, sub: copyRows(S.sub), add: copyRows(S.add), date: S.date }
+      : kind === 'total' ? { total: S.total } : { [kind]: copyRows(S[kind]) };
+    S.hist.push({ kind, label, before });
+    if (S.hist.length > 30) S.hist.shift();
+  }
+  function undo() {
+    let i = S.hist.length - 1;
+    while (i >= 0 && ![S.mode, 'total', 'all'].includes(S.hist[i].kind)) i--;
+    if (i < 0 || (S.hist[i].kind === 'all' && i !== S.hist.length - 1)) { toast('これより前には戻せません'); return; }
+    const h = S.hist.splice(i, 1)[0];
+    if ('total' in h.before) S.total = okN(h.before.total) ? h.before.total : null;
+    if ('date' in h.before) S.date = h.before.date;
+    ['sub', 'add'].forEach(k => { if (h.before[k]) S[k] = cleanRows(h.before[k]).map(r => ({ ...r, id: nextId++ })); });
+    clearEntry(); pendingName = ''; target = defaultTarget();
+    save(); render();
+    toast(`${h.label}を取り消しました`);
+  }
+
+  // ---------- 決定（引く・足す・総数にする・直す） ----------
+  function commit(n, name) {
+    if (!okN(n)) { toast(n > MAX ? `${MAX}個までしか入れられません` : '先に数を入れてください'); return false; }
+    if (!S.date) S.date = today();
+    let msg;
+    if (target === 'total') {
+      remember('total', '総数の入力');
+      S.total = n;
+      msg = `総数を ${bothText(n)} にしました`;
+    } else if (typeof target === 'number') {
+      const r = rowOf(target);
+      if (!r) { target = defaultTarget(); render(); return false; }
+      remember(S.mode, `${r.name || '記録'}の直し`);
+      r.n = n; r.name = name;
+      rememberName(name);
+      msg = `${name || '記録'}を ${n}個 に直しました`;
+    } else {
+      const word = S.mode === 'sub' ? '引きました' : '足しました';
+      const again = name ? S[S.mode].filter(r => r.name === name).length : 0;
+      remember(S.mode, `${name ? name + ' ' : ''}${n}個`);
+      S[S.mode].push({ id: nextId++, name, n });
+      rememberName(name);
+      msg = `${name ? name + ' ' : ''}${n}個 ${word}${again ? `（この園は${again + 1}回目です）` : ''}`;
+    }
+    clearEntry(); pendingName = ''; fresh = false;
+    const added = target === 'new';
+    target = defaultTarget();
+    save(); render();
+    if (added) $('#list').scrollTop = $('#list').scrollHeight;
+    buzz(25);
+    toast(msg);
+    return true;
+  }
+  function removeRow(id) {
+    const r = rowOf(id);
+    if (!r) return;
+    remember(S.mode, `${r.name ? r.name + ' ' : ''}${r.n}個 を消したの`);
+    S[S.mode] = S[S.mode].filter(x => x !== r);
+    clearEntry(); pendingName = ''; target = defaultTarget();
+    save(); render();
+    toast(`${r.name ? r.name + ' ' : ''}${r.n}個 を消しました`, '元に戻す', undo);
+  }
+  function clearRecords(kind) {
+    remember(kind === 'all' ? 'all' : S.mode, kind === 'all' ? '全部消したの' : '記録を消したの');
+    if (kind === 'all') { S.total = null; S.sub = []; S.add = []; S.date = null; } else S[S.mode] = [];
+    clearEntry(); pendingName = ''; target = defaultTarget();
+    save(); render();
+    toast('消しました', '元に戻す', undo);
+  }
+  const hasData = () => S.total != null || S.sub.length > 0 || S.add.length > 0;
+
+  // ---------- 画面 ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function bigNumber(box, n) {
+    box.textContent = '';
+    const c = Math.floor(n / CAP), p = n % CAP;
+    if (c) box.append(String(c), el('span', 'u', 'ケース'));
+    if (p || !c) box.append((c ? ' ' : '') + p, el('span', 'u', '個'));
+  }
+  function render() {
+    const sub = S.mode === 'sub', rows = S[S.mode], total = S.total;
+    $('#tabSub').setAttribute('aria-pressed', String(sub));
+    $('#tabAdd').setAttribute('aria-pressed', String(!sub));
+
+    // 前の日の記録が残っているとき
+    const old = hasData() && S.date && S.date !== today();
+    $('#notice').hidden = !old;
+    if (old) { const [, m, d] = S.date.split('-'); $('#noticeText').textContent = `${m}月${d}日の記録が残っています`; }
+
+    // 総数
+    const tv = $('#totalVal');
+    tv.textContent = '';
+    if (total == null) tv.append(el('small', '', 'まだ入っていません'));
+    else { tv.append(caseText(total)); if (total >= CAP) tv.append(el('small', '', `（${total}個）`)); }
+    $('#totalEdit').textContent = total == null ? '入れる' : '直す';
+    $('#totalEdit').hidden = target === 'total';
+    $('#total').classList.toggle('on', target === 'total');
+
+    // 答え
+    const box = $('#result'), lab = $('#resLab'), num = $('#resNum'), small = $('#resSub');
+    const done = sum(rows);
+    let state = '';
+    num.className = 'num'; small.textContent = '';
+    const totalLine = (n, extra) => { small.append('全部で ', el('b', '', `${n}個`)); if (extra) small.append(extra); };
+    if (sub && total == null) {
+      lab.textContent = 'はじめに'; num.className = 'num msg';
+      num.textContent = '紙の総数を入れてください'; small.textContent = '8ケース8個なら　8 → ケース → 8';
+    } else if (sub) {
+      const left = total - done;
+      if (left > 0) { lab.textContent = 'いまの残り'; bigNumber(num, left); totalLine(left); }
+      else if (left === 0) { state = 'ok'; lab.textContent = 'いまの残り'; num.textContent = 'ぴったり 0個'; small.textContent = '総数を全部引きました'; }
+      else { state = 'bad'; lab.textContent = '総数より多く引いています'; num.textContent = `${-left}個 足りない`; small.textContent = `総数 ${total}個 ／ 引いた数 ${done}個`; }
+    } else {
+      lab.textContent = '足した合計'; bigNumber(num, done);
+      const left = total == null ? null : total - done;
+      if (left == null) totalLine(done, '　紙の総数はまだです');
+      else if (!rows.length) small.textContent = `総数まで あと ${bothText(left)}`;
+      else if (left > 0) { totalLine(done); small.append(el('br'), `総数まで あと ${bothText(left)}`); }
+      else if (left === 0) { state = 'ok'; totalLine(done); small.append(el('br'), '紙の総数と ぴったり同じです'); }
+      else { state = 'bad'; totalLine(done); small.append(el('br'), `紙の総数より ${bothText(-left)} 多いです`); }
+    }
+    box.className = `result ${state}`;
+    $('#btnCheck').hidden = !(sub && total != null && rows.length);
+
+    // 記録
+    const list = $('#list');
+    const top = list.scrollTop;
+    list.textContent = '';
+    if (!rows.length) list.append(el('div', 'empty', sub ? (total == null ? '紙の総数を入れると始められます' : '配達した数を入れて「引く」を押してください') : '園ごとの数を入れて「足す」を押してください'));
+    let run = sub ? total : 0;
+    rows.forEach((r, i) => {
+      if (run != null) run += sub ? -r.n : r.n;
+      const b = el('button', `row${target === r.id ? ' on' : ''}`);
+      b.type = 'button';
+      b.append(el('span', 'i', i + 1), el('span', `nm${r.name ? '' : ' none'}`, r.name || '名前なし'), el('span', 'q', `${sub ? '−' : '＋'}${r.n}`));
+      const a = el('span', 'a');
+      if (run != null) {
+        const word = sub ? '残り' : '合計';
+        if (run < 0) { a.classList.add('minus'); a.append(`${-run}個 足りない`); }
+        else { a.append(`${run < CAP ? word + ' ' : ''}${caseText(run)}`); if (run >= CAP) a.append(el('small', '', `${word} ${run}個`)); }
+      }
+      b.append(a);
+      b.addEventListener('click', () => editRow(r.id));
+      list.append(b);
+    });
+    list.scrollTop = top;
+    renderEntry();
+  }
+  function goLabel() { return target === 'total' ? '総数にする' : typeof target === 'number' ? '直す' : S.mode === 'sub' ? '引く' : '足す'; }
+  function renderEntry() {
+    const who = $('#who'), t = $('#typed');
+    who.textContent = target === 'total' ? '紙の総数' : pendingName || (typeof target === 'number' ? '名前なし' : '');
+    t.textContent = '';
+    if (!typing()) t.append(el('span', 'ph', target === 'total' ? 'ケースと個数を入れる' : '数を入れる'));
+    else {
+      if (cases != null) t.append(String(cases), el('span', 'u', 'ケース'));
+      if (pieces !== '') t.append(pieces, el('span', 'u', '個'));
+      const v = entryValue();
+      if (cases != null) t.append(el('small', 'eq', `＝ ${v}個`));
+      else if (v >= CAP) t.append(el('small', 'eq', `＝ ${caseText(v)}`));
+    }
+    $('#btnGo').textContent = goLabel();
+    const editing = typeof target === 'number';
+    $('#btnCancel').hidden = !(editing || (target === 'total' && defaultTarget() !== 'total'));
+    $('#btnDelete').hidden = !editing;
+  }
+  function editRow(id) {
+    const r = rowOf(id);
+    if (!r) return;
+    target = id; cases = null; pieces = String(r.n); pendingName = r.name;
+    fresh = true;
+    render();
+  }
+  function cancelEdit() { fresh = false; clearEntry(); pendingName = ''; target = defaultTarget(); render(); }
+
+  // ---------- ボタン ----------
+  let fresh = false; // 直すとき、最初に押した数字で前の数を置きかえる
+  const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (_) { /* なくてもよい */ } };
+  function press(k) {
+    if (/^\d$/.test(k)) {
+      if (fresh) { clearEntry(); fresh = false; }
+      if (pieces.length >= 4) { toast('4けたまで入れられます'); return; }
+      pieces = String(Number(pieces + k));
+      renderEntry(); return;
+    }
+    if (k === 'case') {
+      if (fresh) { clearEntry(); fresh = false; }
+      if (cases != null) toast('ケースはもう入っています。つづけて個数を押してください');
+      else if (!Number(pieces)) toast('先に数を押してください（例：8 → ケース → 8）');
+      else if (Number(pieces) * CAP > MAX) toast(`${Math.floor(MAX / CAP)}ケースまで入れられます`);
+      else { cases = Number(pieces); pieces = ''; }
+      renderEntry(); return;
+    }
+    if (k === 'C') {
+      if (typing()) clearEntry(); else if (typeof target !== 'number') pendingName = '';
+      fresh = false; renderEntry(); return;
+    }
+    if (k === 'undo') {
+      if (typing() && !fresh) { // 入力の途中なら1文字だけ戻す
+        if (pieces !== '') pieces = pieces.slice(0, -1);
+        else { pieces = String(cases); cases = null; }
+        renderEntry(); return;
+      }
+      if (typeof target === 'number') { cancelEdit(); return; }
+      undo(); return;
+    }
+    if (k === 'AC') {
+      if (!hasData()) { clearEntry(); pendingName = ''; renderEntry(); toast('消す記録はありません'); return; }
+      const n = S[S.mode].length;
+      const b = $('#cList');
+      b.hidden = !n;
+      b.textContent = `「${S.mode === 'sub' ? '引いていく' : '足して確認'}」の記録だけ消す`;
+      b.append(el('small', '', `${n}件の記録を消します。総数は残ります`));
+      $('#dlgClear').showModal(); return;
+    }
+    if (k === 'name') { openName(); return; }
+    if (k === 'voice') openVoice();
+  }
+  $('#keys').addEventListener('click', e => { const b = e.target.closest('.key'); if (b) { buzz(8); press(b.dataset.k); } });
+  $('#btnGo').addEventListener('click', () => { fresh = false; commit(entryValue(), target === 'total' ? '' : pendingName); });
+  $('#btnCancel').addEventListener('click', cancelEdit);
+  $('#btnDelete').addEventListener('click', () => { if (typeof target === 'number') removeRow(target); });
+  $('#total').addEventListener('click', () => {
+    if (target === 'total') return;
+    target = 'total'; clearEntry(); pendingName = ''; fresh = false;
+    render();
+  });
+  function setMode(m) {
+    if (S.mode === m) return;
+    if (typeof target === 'number') { clearEntry(); pendingName = ''; }
+    S.mode = m; target = defaultTarget(); fresh = false;
+    save(); render();
+    $('#list').scrollTop = $('#list').scrollHeight;
+  }
+  $('#tabSub').addEventListener('click', () => setMode('sub'));
+  $('#tabAdd').addEventListener('click', () => setMode('add'));
+  $('#noticeNew').addEventListener('click', () => clearRecords('all'));
+  $('#noticeKeep').addEventListener('click', () => { S.date = today(); save(); render(); });
+  $('#cList').addEventListener('click', () => { $('#dlgClear').close(); clearRecords('list'); });
+  $('#cAll').addEventListener('click', () => { $('#dlgClear').close(); clearRecords('all'); });
+  $('#cCancel').addEventListener('click', () => $('#dlgClear').close());
+  document.addEventListener('keydown', e => { // パソコンのキーボードでも使えるように
+    if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^\d$/.test(e.key)) press(e.key);
+    else if (e.key === 'Backspace') { if (typing()) { fresh = false; press('undo'); } }
+    else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) $('#btnGo').click();
+  });
+
+  // ---------- 園の名前 ----------
+  function openName() {
+    if (target === 'total') { toast('いまは紙の総数を入れるところです'); return; }
+    $('#nInput').value = pendingName;
+    const box = $('#nChips');
+    box.textContent = '';
+    names.forEach(n => {
+      const b = el('button', 'chip', n);
+      b.type = 'button';
+      b.addEventListener('click', () => { pendingName = n; $('#dlgName').close(); renderEntry(); });
+      box.append(b);
+    });
+    $('#dlgName').showModal();
+    if (names.length) document.activeElement.blur(); else $('#nInput').focus();
+  }
+  function nameOk() { pendingName = $('#nInput').value.trim().slice(0, 30); $('#dlgName').close(); renderEntry(); }
+  $('#nOk').addEventListener('click', nameOk);
+  $('#nCancel').addEventListener('click', () => $('#dlgName').close());
+  $('#nInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); nameOk(); } });
+
+  // ---------- 声で入れる ----------
+  // iPhone：ボタンからの聞き取りは、マイクがついたまま返事が来ないことがある（iPhone側の不具合）。
+  //         そのため使わず、iPhoneのキーボードについているマイクで話してもらう。
+  // その他：ボタンですぐ聞き取り、返事がないときは時間で切り上げて、同じキーボードの方法に切り替える。
+  const isIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const Recognizer = () => (isIPhone() ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
+  const WAIT_FIRST = 9000, WAIT_MORE = 2500;
+  const V_ERR = {
+    none: '数が聞き取れませんでした。例：「さくら保育園 20個」',
+    many: '数が2つ聞こえました。1つの園ずつ話してください',
+    zero: '0個は入れられません',
+    big: `${MAX}個までしか入れられません`
+  };
+  let rec = null, vResult = null;
+  const vInput = $('#vInput');
+
+  function showHeard(final, note) {
+    const box = $('#vHeard'), ok = $('#vOk'), text = vInput.value.trim();
+    const p = text ? parseVoice(text, names) : null;
+    vResult = p && !p.err ? p : null;
+    box.textContent = ''; box.className = 'v-heard';
+    if (vResult) {
+      if (vResult.name && target !== 'total') box.append(`${vResult.name}　`);
+      box.append(el('b', '', bothText(vResult.n)));
+      ok.textContent = target === 'total' ? 'これを総数にする' : `${vResult.n}個を${typeof target === 'number' ? '入れて直す' : S.mode === 'sub' ? '引く' : '足す'}`;
+    } else {
+      ok.textContent = '入れる';
+      if (p && final) { box.className = 'v-heard bad'; box.textContent = V_ERR[p.err]; }
+      else if (note) { box.className = 'v-heard bad'; box.textContent = note; }
+      else box.textContent = target === 'total' ? '例：「8ケース8個」' : '例：「さくら保育園 20個」「1ケース6個」';
+    }
+    ok.setAttribute('aria-disabled', String(!vResult));
+  }
+  function voiceMode(live) {
+    $('#vRing').classList.toggle('live', live);
+    $('#vHow').textContent = live ? '聞いています。話してください' : 'キーボードのマイクを押して話してください';
+    vInput.placeholder = live ? '' : 'ここをタップ';
+    $('#vRetry').hidden = live || !Recognizer();
+  }
+  function openVoice() {
+    vInput.value = '';
+    showHeard(false);
+    $('#dlgVoice').showModal();
+    if (Recognizer()) startListening();
+    else { voiceMode(false); vInput.focus(); }
+  }
+  function startListening() {
+    stopListening();
+    const Ctor = Recognizer();
+    if (!Ctor) { voiceMode(false); vInput.focus(); return; }
+    vInput.value = ''; showHeard(false); voiceMode(true);
+    let r, timer = null, err = null, over = false;
+    const finish = () => {
+      if (over) return;
+      over = true; clearTimeout(timer);
+      if (rec !== r) return; // 自分で止めたとき
+      rec = null;
+      try { r.abort(); } catch (_) { /* もう止まっている */ }
+      voiceMode(false);
+      if (vInput.value.trim()) { showHeard(true); if (vResult) { $('#vHow').textContent = '合っていれば下のボタンを押してください'; buzz(25); } return; }
+      const why = err === 'not-allowed' || err === 'service-not-allowed' ? 'マイクが「許可」になっていません。'
+        : err === 'network' ? '電波がないため、ボタンからは聞き取れません。' : '声が聞き取れませんでした。';
+      showHeard(false, `${why}上の欄をタップして、キーボードのマイクで話すこともできます`);
+    };
+    const wait = ms => { clearTimeout(timer); timer = setTimeout(finish, ms); };
+    try {
+      r = new Ctor();
+      r.lang = 'ja-JP'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+      r.onresult = e => {
+        if (rec !== r) return;
+        // 「完了」の合図がない途中の言葉も捨てずに使う
+        const text = mergeHeard(Array.from(e.results, x => x[0].transcript));
+        if (text) { vInput.value = text; showHeard(false); wait(WAIT_MORE); }
+      };
+      r.onerror = e => { err = (e && e.error) || 'error'; };
+      r.onend = finish;
+      rec = r;
+      r.start();
+      wait(WAIT_FIRST);
+    } catch (_) { rec = r = r || {}; finish(); }
+  }
+  function stopListening() {
+    if (!rec) return;
+    const r = rec; rec = null;
+    try { r.abort(); } catch (_) { /* もう止まっている */ }
+  }
+  vInput.addEventListener('input', () => { if (rec) { stopListening(); voiceMode(false); } showHeard(false); });
+  vInput.addEventListener('focus', () => { if (rec) { stopListening(); voiceMode(false); } });
+  vInput.addEventListener('blur', () => { if ($('#dlgVoice').open && vInput.value.trim() && !rec) showHeard(true); });
+  vInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); vInput.blur(); } });
+  $('#vOk').addEventListener('click', () => {
+    if (!vResult) { showHeard(true, '先に話してください'); return; }
+    const p = vResult;
+    const keep = typeof target === 'number' || !p.name ? pendingName : ''; // 先に選んだ名前は残す
+    $('#dlgVoice').close();
+    commit(p.n, target === 'total' ? '' : p.name || keep);
+  });
+  $('#vRetry').addEventListener('click', startListening);
+  $('#vCancel').addEventListener('click', () => $('#dlgVoice').close());
+  $('#dlgVoice').addEventListener('close', () => {
+    if ($('#dlgVoice').open) return; // 閉じてすぐ開き直したときは、新しい聞き取りを止めない
+    stopListening(); vInput.blur();
+  });
+
+  // ---------- 最後の確認 ----------
+  $('#btnCheck').addEventListener('click', () => {
+    const done = sum(S.sub), left = S.total - done, v = $('#kVerdict');
+    v.className = `verdict ${left === 0 ? 'ok' : left > 0 ? 'warn' : 'bad'}`;
+    $('#kText').textContent = left === 0 ? 'ぴったりです' : left > 0 ? `${left}個 あまっています` : `${-left}個 足りません`;
+    $('#kSub').textContent = left === 0 ? '過不足はありません' : Math.abs(left) >= CAP ? caseText(Math.abs(left)) : '';
+    const rows = [['紙の総数', S.total], [`引いた合計（${S.sub.length}件）`, done]];
+    if (S.add.length) rows.push([`「足して確認」の合計（${S.add.length}件）`, sum(S.add)]);
+    const body = $('#kRows');
+    body.textContent = '';
+    rows.forEach(([a, n]) => { const tr = el('tr'), td = el('td', '', `${n}個`); if (n >= CAP) td.append(el('br'), el('small', '', caseText(n))); tr.append(el('th', '', a), td); body.append(tr); });
+    $('#kHint').textContent = left === 0 ? '' : left > 0 ? '手元のトレイもこの数だけ残っているか見てください。残っていなければ、入れ忘れた園があるかもしれません。' : '数の入れまちがいや、同じ園を2回入れていないか、記録を見てください。';
+    $('#kHint').hidden = left === 0;
+    $('#dlgCheck').showModal();
+  });
+  $('#kClose').addEventListener('click', () => $('#dlgCheck').close());
+
+  // ---------- 使い方 ----------
+  $('#btnHelp').addEventListener('click', () => {
+    const lines = Recognizer()
+      ? ['「声」を押して「さくら保育園 20個」のように話します。', '聞き取った数が出るので、合っていればボタンを押します。', 'うまくいかないときは、上の欄をタップして、キーボードのマイクで話してください。']
+      : ['「声」を押すとキーボードが出ます。キーボードの右下のマイクを押して「さくら保育園 20個」のように話します。', '聞き取った数が出るので、合っていればボタンを押します。', 'マイクが出ないときは、iPhoneの「設定」→「一般」→「キーボード」→「音声入力」をオンにします。'];
+    const ul = $('#hVoice');
+    ul.textContent = '';
+    lines.forEach(t => ul.append(el('li', '', t)));
+    $('#hHome').textContent = isIPhone() ? 'Safariで開き、下の「共有」（四角から矢印が出ている形）→「ホーム画面に追加」を押します。' : 'Chromeで開き、右上の「︙」→「ホーム画面に追加」を押します。';
+    $('#hVer').textContent = `バージョン ${VERSION}`;
+    $('#dlgHelp').showModal();
+    $('#dlgHelp').scrollTop = 0;
+  });
+  $('#hClose').addEventListener('click', () => $('#dlgHelp').close());
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+  // ---------- お知らせ ----------
+  let toastTimer = null;
+  function toast(msg, label, action) {
+    const t = $('#toast'), b = $('#toastBtn');
+    $('#toastMsg').textContent = msg;
+    b.hidden = !label; b.textContent = label || '';
+    b.onclick = () => { t.hidden = true; if (action) action(); };
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, label ? 6000 : 3000);
+  }
+
+  // ---------- オフライン対応 ----------
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') render();
+    else if (rec) { stopListening(); voiceMode(false); }
+  });
+
+  target = defaultTarget();
+  render();
+  $('#list').scrollTop = $('#list').scrollHeight;
+})();
+</script>
+</body>
+</html>
